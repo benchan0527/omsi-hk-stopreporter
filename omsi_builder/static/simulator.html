@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-HK">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>OMSI 2 報站機・DDU 模擬器 & 電牌檢查器 (GPShoilun.osc + ddu_pos.osc)</title>
+<title>OMSI 2 StopReporter, DDU Simulator &amp; LED Display Checker</title>
 <style>
 :root {
   --bg: #0a0f1c;
@@ -239,45 +239,49 @@ select, input[type=text] {
 <div class="wrap">
   <header>
     <div>
-      <h1><span>OMSI 2</span> 報站機・DDU 模擬器 & 電牌檢查器</h1>
-      <div style="font-size:.82rem;color:var(--muted);">1:1 還原 `GPShoilun.osc`（粵語 Engsec → 英語 Pthsec → 普通話 Pthsec+1 單屏循環）與 `ddu_pos.osc`（方向選擇 Light 雙圖、主畫面 Light/Dark 覆蓋、BCP 全價/半價）</div>
+      <h1><span>OMSI 2</span> <span style="color:var(--text);" data-i18n="simTitle">StopReporter, DDU Simulator &amp; LED Display Checker</span></h1>
+      <div style="font-size:.82rem;color:var(--muted);" data-i18n="simSub">1:1 GPShoilun.osc (16-row upward scroll + Cantonese Engsec → English Pthsec → Putonghua Pthsec+1) &amp; ddu_pos.osc (Light/Dark DDU &amp; BCP Full/Half Fare)</div>
     </div>
     <div class="row">
-      <span id="modeBadge" class="pill">未載入 HOF</span>
-      <span id="assetBadge" class="pill">未載入素材資料夾</span>
+      <select id="langSelect" onchange="setLanguage(this.value)" style="padding:5px 8px;font-size:.8rem;" aria-label="Language">
+        <option value="en">English</option>
+        <option value="zh-HK">繁體中文 (香港)</option>
+      </select>
+      <span id="modeBadge" class="pill" data-i18n="noHof">No HOF Loaded</span>
+      <span id="assetBadge" class="pill" data-i18n="noFolder">No Asset Folder Loaded</span>
     </div>
   </header>
 
   <div class="card">
     <div class="row">
       <label class="btn-file">
-        📄 載入 .HOF 檔
+        <span data-i18n="loadHof">📄 Load .HOF File</span>
         <input type="file" id="hofInput" accept=".hof,.txt">
       </label>
       <label class="btn-file" style="background:#0d9488;">
-        📁 載入素材資料夾（自動掃描 6mon / mon / sound / DPIP / DDU / 電牌）
+        <span data-i18n="loadFolder">📁 Load Asset Folder (6mon / mon / sound / DPIP / DDU / Displays)</span>
         <input type="file" id="folderInput" webkitdirectory directory multiple>
       </label>
       <select id="modeSelect" onchange="onModeChange()">
-        <option value="6WGPS">GPS 6字 (672×224)</option>
-        <option value="8WGPS">GPS 8字 / DPIP 2.1 (896×224)</option>
-        <option value="6WCF">CF 卡版 (6字 舊版)</option>
+        <option value="6WGPS" data-i18n="m6WGPS">GPS 6-Word (672×224)</option>
+        <option value="8WGPS" data-i18n="m8WGPS">GPS 8-Word / DPIP 2.1 (896×224)</option>
+        <option value="6WCF" data-i18n="m6WCF">CF Card (6-Word Old)</option>
       </select>
       <select id="routeSelect" onchange="onRouteSelect()" style="min-width:170px;">
-        <option value="">-- 請先載入 HOF --</option>
+        <option value="" data-i18n="loadHofFirst">-- Load HOF First --</option>
       </select>
       <select id="dirSelect" onchange="onDirSelect()">
-        <option value="0">去程 (Trip 1 / Y)</option>
-        <option value="1">回程 (Trip 2 / Z)</option>
+        <option value="0" data-i18n="dirOut">Outbound (Trip 1 / Y)</option>
+        <option value="1" data-i18n="dirIn">Inbound (Trip 2 / Z)</option>
       </select>
       <label style="font-size:.82rem;display:flex;align-items:center;gap:5px;margin-left:auto;">
-        <input type="checkbox" id="chkAuto" checked> `_` 自動跳項
+        <input type="checkbox" id="chkAuto" checked> <span data-i18n="chkAuto">`_` Auto-Advance</span>
       </label>
       <label style="font-size:.82rem;display:flex;align-items:center;gap:5px;">
         <input type="checkbox" id="chkDduZh" checked onchange="renderDDU()"> DDU_dest_zh
       </label>
       <label style="font-size:.82rem;display:flex;align-items:center;gap:5px;">
-        音量 <input type="range" id="volSlider" min="0" max="1" step="0.05" value="0.9" style="width:70px;">
+        <span data-i18n="volLabel">Vol</span> <input type="range" id="volSlider" min="0" max="1" step="0.05" value="0.9" style="width:70px;">
       </label>
     </div>
   </div>
@@ -286,28 +290,28 @@ select, input[type=text] {
     <!-- Left: StopReporter Single Authentic Screen + DPIP V2.1 + Controls -->
     <div>
       <div class="card">
-        <h2>報站顯示屏（`GPShoilun.osc` 單屏循環） <span id="stopCounterPill" class="pill">0 / 0</span></h2>
+        <h2><span data-i18n="srDisplayTitle">StopReporter LED Display (GPShoilun.osc Single-Screen Cycle)</span> <span id="stopCounterPill" class="pill">0 / 0</span></h2>
         <div class="led-housing">
           <div class="led-meta">
             <span id="ledModeLabel">KAILUN GPS 6-WORD</span>
-            <span id="ledPhaseLabel">待機中</span>
+            <span id="ledPhaseLabel" data-i18n="standby">Standby</span>
           </div>
           <div class="led-screen">
             <div id="ledBmpWrap" class="led-bmp-wrap">
               <div id="ledSlotPrev" class="led-slot" style="display:none;"></div>
               <div id="ledSlotCurr" class="led-slot">
-                <div class="led-text-overlay chi">請載入 HOF 與素材資料夾</div>
+                <div class="led-text-overlay chi" data-i18n="loadPrompt">Load HOF &amp; Asset Folder</div>
               </div>
             </div>
           </div>
-          <div class="phase-bar" title="黃=粵語(0..Engsec) / 藍=英語(Engsec..EngEndsec) / 綠=普通話(EngEndsec..Sumsec)">
+          <div class="phase-bar" title="Amber=Cantonese(0..Engsec) / Blue=English(Engsec..EngEndsec) / Green=Putonghua(EngEndsec..Sumsec)">
             <div id="pbChi1" class="seg chi1" style="width:0%"></div>
             <div id="pbEng"  class="seg eng"  style="width:0%"></div>
             <div id="pbChi2" class="seg chi2" style="width:0%"></div>
           </div>
 
           <div id="dpipBar" class="dpip-bar">
-            <div style="font-size:.74rem;color:#475569;margin-bottom:4px;font-weight:700;">DPIP V2.1 螢幕預覽（`8_words_chi` 同步中英切換 / `3_stop_mon` / `LONG_5_stop`）</div>
+            <div style="font-size:.74rem;color:#475569;margin-bottom:4px;font-weight:700;" data-i18n="dpipPreviewTitle">DPIP V2.1 LCD Preview (8_words_chi synced / 3_stop_mon / LONG_5_stop)</div>
             <div class="dpip-8w-box">
               <img id="dpip8Img" alt="" style="display:none;">
               <div id="dpip8Eng" class="dpip-8w-eng" style="display:none;"></div>
@@ -320,12 +324,12 @@ select, input[type=text] {
         </div>
 
         <div class="ctrl-bar">
-          <button class="sec" onclick="prevStop()">▲ 上一站</button>
-          <button class="ok" onclick="manualNextStop()">▼ 下一站 / 咪掣 (Space)</button>
-          <button onclick="triggerCurrentStop(false)">▶ 重播目前站點 (R)</button>
-          <button class="warn" onclick="playHandrail()">✋ 扶手廣播</button>
-          <button class="err" onclick="stopPlayback()">■ 停止 / ENT</button>
-          <span id="audioStatus" class="pill" style="margin-left:auto;">無音訊</span>
+          <button class="sec" onclick="prevStop()" data-i18n="btnPrev">▲ Prev Stop</button>
+          <button class="ok" onclick="manualNextStop()" data-i18n="btnNext">▼ Next Stop / Mic (Space)</button>
+          <button onclick="triggerCurrentStop(false)" data-i18n="btnReplay">▶ Replay Stop (R)</button>
+          <button class="warn" onclick="playHandrail()" data-i18n="btnHandrail">✋ Handrail</button>
+          <button class="err" onclick="stopPlayback()" data-i18n="btnStop">■ Stop / ENT</button>
+          <span id="audioStatus" class="pill" style="margin-left:auto;" data-i18n="noAudio">No Audio</span>
         </div>
 
         <div class="script-state" id="scriptState">
@@ -341,7 +345,7 @@ select, input[type=text] {
       </div>
 
       <div class="card">
-        <h2>路線站點清單（`[infosystem_busstop_list]`）</h2>
+        <h2 data-i18n="stopListTitle">Route Stop List ([infosystem_busstop_list])</h2>
         <div id="stopList" class="stop-list"></div>
       </div>
     </div>
@@ -349,9 +353,9 @@ select, input[type=text] {
     <!-- Right: Octopus DDU + BCP (ddu_pos.osc) + 電牌 Checker -->
     <div>
       <div class="card">
-        <h2>八達通車長顯示器（DDU）& 收費器（BCP） <span id="dduModePill" class="pill">主收費畫面</span></h2>
+        <h2><span data-i18n="dduTitle">Octopus Driver Display Unit (DDU) &amp; Processor (BCP)</span> <span id="dduModePill" class="pill" data-i18n="dduMainMode">Main Fare Screen</span></h2>
         <div class="ddu-box">
-          <div class="ddu-top-label">KMB OCTOPUS DDU — 依 ddu_pos.osc（路線輸入 / 方向選擇 Light 雙圖 / 主畫面 Light&Dark）</div>
+          <div class="ddu-top-label" data-i18n="dduBezelLabel">KMB OCTOPUS DDU — ddu_pos.osc (Route Input / Direction Light Dual-BMP / Main Light &amp; Dark)</div>
           <div id="dduScreen" class="ddu-screen light">
             <!-- Dynamic DDU Screen Body -->
             <div id="dduMainView">
@@ -377,14 +381,14 @@ select, input[type=text] {
 
             <!-- Direction Choosing View (ddu_dirchoosing = 1: BOTH rows use Light/*.bmp!) -->
             <div id="dduDirView" style="display:none;">
-              <div style="font-weight:700;font-size:.85rem;margin-bottom:6px;">選擇方向 (方向鍵 ▲/▼ + 確認 ENT) — 兩行均用 Light/*.bmp</div>
+              <div style="font-weight:700;font-size:.85rem;margin-bottom:6px;" data-i18n="dduDirHint">Select Direction (▲/▼ + ENT) — Both rows use Light/*.bmp</div>
               <div id="dduDirRow0" class="ddu-dir-item sel" onclick="dduDirCursor=0;renderDDU();">
-                <b>去程 0:</b>
+                <b data-i18n="dduOut0">Outbound 0:</b>
                 <img id="dduDirImg0" alt="" style="display:none;">
                 <span id="dduDirEn0">-</span>
               </div>
               <div id="dduDirRow1" class="ddu-dir-item" onclick="dduDirCursor=1;renderDDU();">
-                <b>回程 1:</b>
+                <b data-i18n="dduIn1">Inbound 1:</b>
                 <img id="dduDirImg1" alt="" style="display:none;">
                 <span id="dduDirEn1">-</span>
               </div>
@@ -392,20 +396,20 @@ select, input[type=text] {
 
             <!-- Route Choosing View (ddu_routechoosing = 1: T9 + neighbor list) -->
             <div id="dduRtView" style="display:none;">
-              <div style="font-weight:700;font-size:.85rem;margin-bottom:4px;">輸入路線: <span id="dduRtInput" style="color:#1d4ed8;font-family:Consolas,monospace;">_</span></div>
+              <div style="font-weight:700;font-size:.85rem;margin-bottom:4px;"><span data-i18n="dduRtPrompt">Enter Route:</span> <span id="dduRtInput" style="color:#1d4ed8;font-family:Consolas,monospace;">_</span></div>
               <div id="dduRtList"></div>
             </div>
           </div>
 
           <div class="ddu-keys">
-            <button onclick="dduKeyRoute()">路線</button>
-            <button class="blue" onclick="dduKeyDir()">方向</button>
-            <button onclick="dduKeyUp()">▲ (分段+)</button>
-            <button onclick="dduKeyDown()">▼ (分段-)</button>
-            <button class="green" onclick="dduKeyEnt()">確認 ENT</button>
-            <button onclick="dduKeyStart()">起程</button>
-            <button onclick="dduKeyTerm()">終點(轉向)</button>
-            <button onclick="dduKeyCancel()">取消</button>
+            <button onclick="dduKeyRoute()" data-i18n="kRoute">Route</button>
+            <button class="blue" onclick="dduKeyDir()" data-i18n="kDir">Dir</button>
+            <button onclick="dduKeyUp()" data-i18n="kUp">▲ (Sec+)</button>
+            <button onclick="dduKeyDown()" data-i18n="kDown">▼ (Sec-)</button>
+            <button class="green" onclick="dduKeyEnt()" data-i18n="kEnt">ENT</button>
+            <button onclick="dduKeyStart()" data-i18n="kStart">Start</button>
+            <button onclick="dduKeyTerm()" data-i18n="kTerm">Term (Flip)</button>
+            <button onclick="dduKeyCancel()" data-i18n="kCancel">Cancel</button>
           </div>
           <div class="t9-pad" id="dduT9Pad" style="display:none;">
             <button onclick="dduT9(1)">1</button>
@@ -423,14 +427,14 @@ select, input[type=text] {
           <div class="bcp-strip">
             <div class="bcp-lcd">
               <div id="bcpFare" class="big">$0.0</div>
-              <div id="bcpHalfFare" class="half">半價 $0.0</div>
-              <div id="bcpMsg" class="sub">請拍八達通 TAP CARD</div>
+              <div id="bcpHalfFare" class="half">Half $0.0</div>
+              <div id="bcpMsg" class="sub" data-i18n="bcpPrompt">TAP OCTOPUS CARD</div>
             </div>
             <div class="row" style="gap:6px;">
-              <button class="sec" style="padding:6px 10px;font-size:.76rem;" onclick="tapOctopus('adult')">成人</button>
-              <button class="sec" style="padding:6px 10px;font-size:.76rem;" onclick="tapOctopus('child')">小童半價</button>
-              <button class="sec" style="padding:6px 10px;font-size:.76rem;" onclick="tapOctopus('joyyou')">樂悠/長者</button>
-              <button class="sec" style="padding:6px 10px;font-size:.76rem;" onclick="tapOctopus('mp')">九巴月票</button>
+              <button class="sec" style="padding:6px 10px;font-size:.76rem;" onclick="tapOctopus('adult')" data-i18n="tapAdult">Adult</button>
+              <button class="sec" style="padding:6px 10px;font-size:.76rem;" onclick="tapOctopus('child')" data-i18n="tapChild">Child Half</button>
+              <button class="sec" style="padding:6px 10px;font-size:.76rem;" onclick="tapOctopus('joyyou')" data-i18n="tapJoyYou">JoyYou/Elder</button>
+              <button class="sec" style="padding:6px 10px;font-size:.76rem;" onclick="tapOctopus('mp')" data-i18n="tapMP">KMB Pass</button>
             </div>
           </div>
         </div>
@@ -439,19 +443,19 @@ select, input[type=text] {
       <!-- 電牌 Folder Completeness Checker -->
       <div class="card">
         <h2>
-          電牌檔案檢查（`[addterminus]`）
+          <span data-i18n="dispChkTitle">LED Display File Checker ([addterminus])</span>
           <span id="dispSummaryPill" class="pill">0 / 0</span>
           <label style="font-size:.78rem;margin-left:auto;font-weight:400;display:flex;align-items:center;gap:4px;">
-            <input type="checkbox" id="chkOnlyMissing" onchange="renderDisplayChecker()"> 只顯示缺少檔案
+            <input type="checkbox" id="chkOnlyMissing" onchange="renderDisplayChecker()"> <span data-i18n="onlyMissing">Show Missing Only</span>
           </label>
         </h2>
         <div style="max-height:280px;overflow-y:auto;">
           <table class="chk-table">
             <thead>
-              <tr><th>代碼</th><th>目的地</th><th>HOF 路徑</th><th>狀態</th><th>預覽</th></tr>
+              <tr><th data-i18n="thCode">Code</th><th data-i18n="thDest">Destination</th><th data-i18n="thPath">HOF Path</th><th data-i18n="thStatus">Status</th><th data-i18n="thPreview">Preview</th></tr>
             </thead>
             <tbody id="dispCheckBody">
-              <tr><td colspan="5" style="color:var(--muted);">請載入 HOF 及素材資料夾以檢查電牌是否齊全。</td></tr>
+              <tr><td colspan="5" style="color:var(--muted);" data-i18n="dispEmptyHint">Load a HOF file and asset folder to verify destination display files.</td></tr>
             </tbody>
           </table>
         </div>
@@ -464,6 +468,150 @@ select, input[type=text] {
 
 <script>
 const $ = id => document.getElementById(id);
+
+const SIM_I18N = {
+  en: {
+    pageTitle: 'OMSI 2 StopReporter, DDU Simulator & LED Display Checker',
+    simTitle: 'StopReporter, DDU Simulator & LED Display Checker',
+    simSub: '1:1 GPShoilun.osc (16-row upward scroll + Cantonese Engsec → English Pthsec → Putonghua Pthsec+1) & ddu_pos.osc (Light/Dark DDU & BCP Full/Half Fare)',
+    noHof: 'No HOF Loaded',
+    noFolder: 'No Asset Folder Loaded',
+    loadHof: '📄 Load .HOF File',
+    loadFolder: '📁 Load Asset Folder (6mon / mon / sound / DPIP / DDU / Displays)',
+    m6WGPS: 'GPS 6-Word (672×224)',
+    m8WGPS: 'GPS 8-Word / DPIP 2.1 (896×224)',
+    m6WCF: 'CF Card (6-Word Old)',
+    loadHofFirst: '-- Load HOF First --',
+    dirOut: 'Outbound (Trip 1 / Y)',
+    dirIn: 'Inbound (Trip 2 / Z)',
+    chkAuto: '`_` Auto-Advance',
+    volLabel: 'Vol',
+    srDisplayTitle: 'StopReporter LED Display (GPShoilun.osc Single-Screen Cycle)',
+    standby: 'Standby',
+    loadPrompt: 'Load HOF & Asset Folder',
+    dpipPreviewTitle: 'DPIP V2.1 LCD Preview (8_words_chi synced / 3_stop_mon / LONG_5_stop)',
+    btnPrev: '▲ Prev Stop',
+    btnNext: '▼ Next Stop / Mic (Space)',
+    btnReplay: '▶ Replay Stop (R)',
+    btnHandrail: '✋ Handrail',
+    btnStop: '■ Stop / ENT',
+    noAudio: 'No Audio',
+    stopListTitle: 'Route Stop List ([infosystem_busstop_list])',
+    dduTitle: 'Octopus Driver Display Unit (DDU) & Processor (BCP)',
+    dduMainMode: 'Main Fare Screen',
+    dduBezelLabel: 'KMB OCTOPUS DDU — ddu_pos.osc (Route Input / Direction Light Dual-BMP / Main Light & Dark)',
+    dduDirHint: 'Select Direction (▲/▼ + ENT) — Both rows use Light/*.bmp',
+    dduOut0: 'Outbound 0:',
+    dduIn1: 'Inbound 1:',
+    dduRtPrompt: 'Enter Route:',
+    kRoute: 'Route', kDir: 'Dir', kUp: '▲ (Sec+)', kDown: '▼ (Sec-)',
+    kEnt: 'ENT', kStart: 'Start', kTerm: 'Term (Flip)', kCancel: 'Cancel',
+    bcpPrompt: 'TAP OCTOPUS CARD',
+    tapAdult: 'Adult', tapChild: 'Child Half', tapJoyYou: 'JoyYou/Elder', tapMP: 'KMB Pass',
+    dispChkTitle: 'LED Display File Checker ([addterminus])',
+    onlyMissing: 'Show Missing Only',
+    thCode: 'Code', thDest: 'Destination', thPath: 'HOF Path', thStatus: 'Status', thPreview: 'Preview',
+    dispEmptyHint: 'Load a HOF file and asset folder to verify destination display files.',
+    stopped: 'Stopped',
+    playing: n => `Playing: ${n}`,
+    staticNoAudio: 'No Audio (Static Display)',
+    postAudioChi: 'Recording Done: Showing Traditional Chinese Stop',
+    pCfC1S: '⬆🔊 Scroll Up + Cantonese', pCfC1: '🔊 Cantonese (Traditional Chinese)',
+    pGpsC1S: '⬆ Scrolling Up (Traditional Chinese)', pGpsC1: '🔊 Cantonese Broadcast (After Scroll)',
+    pCfEnS: '⬆🔊 Scroll Up + English', pCfEn: '🔊 English (English Stop Name)',
+    pGpsEnS: '⬆ Scrolling Up (English Stop Name)', pGpsEn: '🔊 English Broadcast (After Scroll)',
+    pCfC2S: '⬆🔊 Scroll Up + Putonghua', pCfC2: '🔊 Putonghua (Traditional Chinese)',
+    pGpsC2S: '⬆ Scrolling Up (Traditional Chinese)', pGpsC2: '🔊 Putonghua Broadcast (After Scroll)',
+    dduModeNames: { main: 'Main Fare Screen', dir: 'Direction Select (Light Dual-BMP)', route: 'Route Input (T9)' },
+    okBadge: 'OK', missBadge: 'Missing', allPresent: 'All destination display files are present!',
+    foundSummary: (f, tot) => `${f} / ${tot} Present`,
+  },
+  'zh-HK': {
+    pageTitle: 'OMSI 2 報站機・DDU 模擬器 & 電牌檢查器',
+    simTitle: '報站機・DDU 模擬器 & 電牌檢查器',
+    simSub: '1:1 還原 GPShoilun.osc（16 行向上滾動＋粵語 Engsec → 英語 Pthsec → 普通話 Pthsec+1）與 ddu_pos.osc（方向選擇 Light 雙圖、主畫面 Light/Dark、BCP 全價/半價）',
+    noHof: '未載入 HOF',
+    noFolder: '未載入素材資料夾',
+    loadHof: '📄 載入 .HOF 檔',
+    loadFolder: '📁 載入素材資料夾（6mon / mon / sound / DPIP / DDU / 電牌）',
+    m6WGPS: 'GPS 6字 (672×224)',
+    m8WGPS: 'GPS 8字 / DPIP 2.1 (896×224)',
+    m6WCF: 'CF 卡版 (6字 舊版)',
+    loadHofFirst: '-- 請先載入 HOF --',
+    dirOut: '去程 (Trip 1 / Y)',
+    dirIn: '回程 (Trip 2 / Z)',
+    chkAuto: '`_` 自動跳項',
+    volLabel: '音量',
+    srDisplayTitle: '報站顯示屏（GPShoilun.osc 單屏循環）',
+    standby: '待機中',
+    loadPrompt: '請載入 HOF 與素材資料夾',
+    dpipPreviewTitle: 'DPIP V2.1 螢幕預覽（8_words_chi 同步中英切換 / 3_stop_mon / LONG_5_stop）',
+    btnPrev: '▲ 上一站',
+    btnNext: '▼ 下一站 / 咪掣 (Space)',
+    btnReplay: '▶ 重播目前站點 (R)',
+    btnHandrail: '✋ 扶手廣播',
+    btnStop: '■ 停止 / ENT',
+    noAudio: '無音訊',
+    stopListTitle: '路線站點清單（[infosystem_busstop_list]）',
+    dduTitle: '八達通車長顯示器（DDU）& 收費器（BCP）',
+    dduMainMode: '主收費畫面',
+    dduBezelLabel: 'KMB OCTOPUS DDU — 依 ddu_pos.osc（路線輸入 / 方向選擇 Light 雙圖 / 主畫面 Light&Dark）',
+    dduDirHint: '選擇方向 (方向鍵 ▲/▼ + 確認 ENT) — 兩行均用 Light/*.bmp',
+    dduOut0: '去程 0:',
+    dduIn1: '回程 1:',
+    dduRtPrompt: '輸入路線:',
+    kRoute: '路線', kDir: '方向', kUp: '▲ (分段+)', kDown: '▼ (分段-)',
+    kEnt: '確認 ENT', kStart: '起程', kTerm: '終點(轉向)', kCancel: '取消',
+    bcpPrompt: '請拍八達通 TAP CARD',
+    tapAdult: '成人', tapChild: '小童半價', tapJoyYou: '樂悠/長者', tapMP: '九巴月票',
+    dispChkTitle: '電牌檔案檢查（[addterminus]）',
+    onlyMissing: '只顯示缺少檔案',
+    thCode: '代碼', thDest: '目的地', thPath: 'HOF 路徑', thStatus: '狀態', thPreview: '預覽',
+    dispEmptyHint: '請載入 HOF 及素材資料夾以檢查電牌是否齊全。',
+    stopped: '已停止',
+    playing: n => `播放中: ${n}`,
+    staticNoAudio: '無對應音檔 (靜態顯示)',
+    postAudioChi: '錄音完畢：顯示繁體中文站名',
+    pCfC1S: '⬆🔊 向上滾動 + 同步廣東話', pCfC1: '🔊 廣東話廣播 (繁體中文)',
+    pGpsC1S: '⬆ 向上滾動 (繁體中文)', pGpsC1: '🔊 滾動後廣東話廣播 (繁體中文)',
+    pCfEnS: '⬆🔊 向上滾動 + 同步英語', pCfEn: '🔊 英語廣播 (英文站名)',
+    pGpsEnS: '⬆ 向上滾動 (英文站名)', pGpsEn: '🔊 滾動後英語廣播 (英文站名)',
+    pCfC2S: '⬆🔊 向上滾動 + 同步普通話', pCfC2: '🔊 普通話廣播 (繁體中文)',
+    pGpsC2S: '⬆ 向上滾動 (繁體中文)', pGpsC2: '🔊 滾動後普通話廣播 (繁體中文)',
+    dduModeNames: { main: '主收費畫面', dir: '方向選擇 (Light 雙圖)', route: '路線輸入 (T9)' },
+    okBadge: '齊全', missBadge: '缺少', allPresent: '全部電牌檔案均已存在於資料夾中！',
+    foundSummary: (f, tot) => `${f} / ${tot} 齊全`,
+  },
+};
+
+let currentLang = localStorage.getItem('omsi_builder_lang') || 'en';
+if (!SIM_I18N[currentLang]) currentLang = 'en';
+
+function t(key, ...args) {
+  const entry = SIM_I18N[currentLang][key] ?? SIM_I18N.en[key] ?? key;
+  return typeof entry === 'function' ? entry(...args) : entry;
+}
+
+function applyLanguage() {
+  document.documentElement.lang = currentLang;
+  document.title = t('pageTitle');
+  $('langSelect').value = currentLang;
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    el.textContent = t(el.getAttribute('data-i18n'));
+  });
+  if (hofData) {
+    renderFrame();
+    renderDDU();
+    renderDisplayChecker();
+  }
+}
+
+function setLanguage(lang) {
+  currentLang = SIM_I18N[lang] ? lang : 'en';
+  localStorage.setItem('omsi_builder_lang', currentLang);
+  applyLanguage();
+}
+
 let hofData = null;
 const assetIndex = {
   allByRel: new Map(),
@@ -1012,7 +1160,7 @@ function renderFrame() {
   $('stopCounterPill').textContent = `${hoilunBusstop} / ${Math.max(1, trip.stops.length - 1)}`;
 
   if (postAudioChi) {
-    $('ledPhaseLabel').textContent = `錄音完畢：顯示繁體中文站名`;
+    $('ledPhaseLabel').textContent = t('postAudioChi');
     $('pbChi1').style.width = `${(engSec / sumSec) * 100}%`;
     $('pbEng').style.width = `${(pthSec / sumSec) * 100}%`;
     $('pbChi2').style.width = `${((pthSec + 1) / sumSec) * 100}%`;
@@ -1032,16 +1180,16 @@ function renderFrame() {
   let phaseLabel = '';
   if (inChi1) {
     phaseLabel = isCfMode
-      ? (inScrollWindow ? '⬆🔊 向上滾動 + 同步廣東話' : '🔊 廣東話廣播 (繁體中文)')
-      : (inScrollWindow ? '⬆ 向上滾動 (繁體中文)' : '🔊 滾動後廣東話廣播 (繁體中文)');
+      ? (inScrollWindow ? t('pCfC1S') : t('pCfC1'))
+      : (inScrollWindow ? t('pGpsC1S') : t('pGpsC1'));
   } else if (engShowing) {
     phaseLabel = isCfMode
-      ? (inScrollWindow ? '⬆🔊 向上滾動 + 同步英語' : '🔊 英語廣播 (英文站名)')
-      : (inScrollWindow ? '⬆ 向上滾動 (英文站名)' : '🔊 滾動後英語廣播 (英文站名)');
+      ? (inScrollWindow ? t('pCfEnS') : t('pCfEn'))
+      : (inScrollWindow ? t('pGpsEnS') : t('pGpsEn'));
   } else {
     phaseLabel = isCfMode
-      ? (inScrollWindow ? '⬆🔊 向上滾動 + 同步普通話' : '🔊 普通話廣播 (繁體中文)')
-      : (inScrollWindow ? '⬆ 向上滾動 (繁體中文)' : '🔊 滾動後普通話廣播 (繁體中文)');
+      ? (inScrollWindow ? t('pCfC2S') : t('pCfC2'))
+      : (inScrollWindow ? t('pGpsC2S') : t('pGpsC2'));
   }
   $('ledPhaseLabel').textContent = `${phaseLabel} | ${stopTimer.toFixed(1)}s / ${sumSec}s`;
 
@@ -1371,7 +1519,7 @@ function renderDDU() {
   $('dduRtView').style.display    = dduMode === 'route' ? 'block' : 'none';
   $('dduT9Pad').style.display     = dduMode === 'route' ? 'grid' : 'none';
 
-  const modeNames = { main: '主收費畫面', dir: '方向選擇 (Light 雙圖)', route: '路線輸入 (T9)' };
+  const modeNames = t('dduModeNames');
   $('dduModePill').textContent = modeNames[dduMode] || dduMode;
 
   if (dduMode === 'dir' || dduMode === 'route') {
@@ -1471,8 +1619,8 @@ function renderDisplayChecker() {
   const onlyMissing = $('chkOnlyMissing').checked;
   let total = 0, found = 0;
   const rowsHtml = [];
-  for (const t of hofData.termini) {
-    for (const rawPath of t.imgPaths) {
+  for (const term of hofData.termini) {
+    for (const rawPath of term.imgPaths) {
       total++;
       const norm = rawPath.replace(/\\/g, '/').toLowerCase();
       const base = norm.split('/').pop();
@@ -1483,21 +1631,23 @@ function renderDisplayChecker() {
       if (!matched && assetIndex.allByBase.has(base)) matched = assetIndex.allByBase.get(base)[0];
       if (matched) found++;
       if (onlyMissing && matched) continue;
-      const badge = matched ? '<span class="pill ok">齊全</span>' : '<span class="pill err">缺少</span>';
+      const badge = matched ? `<span class="pill ok">${t('okBadge')}</span>` : `<span class="pill err">${t('missBadge')}</span>`;
       const thumb = matched && /\.(png|bmp|jpg|jpeg)$/i.test(base) ? `<img class="chk-thumb" src="${getFileUrl(matched)}" alt="">` : '-';
       rowsHtml.push(`<tr>
-        <td style="font-family:Consolas,monospace;color:#60a5fa;">${t.code}</td>
-        <td>${t.ident}</td>
+        <td style="font-family:Consolas,monospace;color:#60a5fa;">${term.code}</td>
+        <td>${term.ident}</td>
         <td style="font-family:Consolas,monospace;font-size:.75rem;">${rawPath}</td>
         <td>${badge}</td>
         <td>${thumb}</td>
       </tr>`);
     }
   }
-  $('dispSummaryPill').textContent = `${found} / ${total} 齊全`;
+  $('dispSummaryPill').textContent = t('foundSummary', found, total);
   $('dispSummaryPill').className = 'pill ' + (found === total && total > 0 ? 'ok' : 'warn');
-  body.innerHTML = rowsHtml.length ? rowsHtml.join('') : '<tr><td colspan="5" style="color:#34d399;">全部電牌檔案均已存在於資料夾中！</td></tr>';
+  body.innerHTML = rowsHtml.length ? rowsHtml.join('') : `<tr><td colspan="5" style="color:#34d399;">${t('allPresent')}</td></tr>`;
 }
+
+applyLanguage();
 
 document.addEventListener('keydown', e => {
   if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;

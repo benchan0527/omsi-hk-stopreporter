@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-HK">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>OMSI 2 香港巴士報站・電牌・DPIP 2.1・DDU 一鍵生成器</title>
+<title>OMSI 2 HK Bus StopReporter, LED Display, DPIP 2.1 &amp; DDU Builder</title>
 <style>
 :root {
   --bg: #0b1120;
@@ -20,7 +20,7 @@
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body {
-  font-family: "Microsoft JhengHei", "Segoe UI", system-ui, sans-serif;
+  font-family: "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif;
   background: var(--bg);
   color: var(--text);
   line-height: 1.55;
@@ -31,14 +31,19 @@ header {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
   gap: 12px; margin-bottom: 22px; padding-bottom: 16px; border-bottom: 1px solid var(--border);
 }
-header h1 { font-size: 1.55rem; font-weight: 700; }
+header h1 { font-size: 1.5rem; font-weight: 700; }
 header h1 span { color: #f87171; }
-header p { color: var(--muted); font-size: 0.9rem; }
+header p { color: var(--muted); font-size: 0.88rem; }
+.header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.lang-select {
+  background: var(--card2); border: 1px solid var(--border); color: var(--text);
+  padding: 6px 10px; border-radius: 8px; font-size: 0.84rem; cursor: pointer;
+}
 .card {
   background: var(--card); border: 1px solid var(--border);
   border-radius: 14px; padding: 18px 20px; margin-bottom: 16px;
 }
-.card h2 { font-size: 1.05rem; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+.card h2 { font-size: 1.04rem; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
 .badge {
   font-size: 0.75rem; padding: 2px 8px; border-radius: 999px;
   background: var(--card2); color: var(--muted); border: 1px solid var(--border);
@@ -50,7 +55,7 @@ header p { color: var(--muted); font-size: 0.9rem; }
 .field label { font-size: 0.82rem; color: var(--muted); }
 input[type=text], select {
   background: #0f172a; border: 1px solid var(--border); color: var(--text);
-  padding: 10px 12px; border-radius: 9px; font-size: 0.95rem; outline: none;
+  padding: 10px 12px; border-radius: 9px; font-size: 0.94rem; outline: none;
 }
 input[type=text]:focus, select:focus { border-color: var(--primary); }
 button {
@@ -113,33 +118,40 @@ pre#log {
 <div class="wrap">
   <header>
     <div>
-      <h1><span>OMSI 2</span> 香港巴士報站・電牌・DPIP 2.1・DDU 一鍵生成器</h1>
-      <p>自動整合 presbc 電牌、香港政府開放數據（路線／站點／分段收費）、stopreporter2003 報站、6/8字 LED、DPIP V2.1 及 DDU 中文目的地（支援無限多路線合併成單一 HOF 包）</p>
+      <h1><span>OMSI 2</span> <span style="color:var(--text);" data-i18n="appTitle">HK Bus StopReporter, LED Display, DPIP 2.1 &amp; DDU Builder</span></h1>
+      <p data-i18n="appSub">Auto-integrates Presbc LED displays, HK Gov Open Data (routes/stops/section fares), StopReporter2003 (GPS &amp; CF), 6/8-word LED, DPIP V2.1 &amp; DDU Chinese destinations (unlimited routes in one HOF pack)</p>
     </div>
-    <div style="display:flex;align-items:center;gap:10px;">
-      <a href="/simulator" target="_blank" style="text-decoration:none;background:#0d9488;color:#fff;padding:7px 14px;border-radius:8px;font-size:.86rem;font-weight:600;">開啟報站機・DDU 模擬器</a>
-      <div id="statusBadge" class="badge">就緒</div>
+    <div class="header-actions">
+      <select id="langSelect" class="lang-select" onchange="setLanguage(this.value)" aria-label="Language">
+        <option value="en">English</option>
+        <option value="zh-HK">繁體中文 (香港)</option>
+      </select>
+      <a href="/simulator" target="_blank" style="text-decoration:none;background:#0d9488;color:#fff;padding:7px 14px;border-radius:8px;font-size:.86rem;font-weight:600;" data-i18n="openSim">Open StopReporter &amp; DDU Simulator</a>
+      <div id="statusBadge" class="badge" data-i18n="ready">Ready</div>
     </div>
   </header>
 
   <div class="card">
-    <h2>1. 選擇路線（可多選・無上限）與輸出位置 <span id="selectedCountBadge" class="badge ok">已選 1 條路線</span></h2>
+    <h2>
+      <span data-i18n="step1Title">1. Select Routes (Unlimited) &amp; Output Folder</span>
+      <span id="selectedCountBadge" class="badge ok">1 route selected</span>
+    </h2>
     <div class="row">
-      <div class="field" style="max-width:280px;">
-        <label>輸入單條或多條路線（空格／逗號分隔，如 43M, 51, 249M）</label>
-        <input id="routeInput" type="text" list="routeList" placeholder="輸入路線編號後按 Enter 或加入...">
+      <div class="field" style="max-width:290px;">
+        <label data-i18n="routeInputLabel">Add route(s) (space/comma separated, e.g. 43M, 51, 249M)</label>
+        <input id="routeInput" type="text" list="routeList" data-i18n-placeholder="routeInputPh" placeholder="Enter route number(s) and press Enter...">
         <datalist id="routeList"></datalist>
       </div>
-      <button class="sec" onclick="addRoutesFromInput()">＋ 加入路線</button>
+      <button class="sec" onclick="addRoutesFromInput()" data-i18n="addRouteBtn">+ Add Route</button>
       <div class="field" style="max-width:200px;">
-        <label>地圖名稱（HOF [name]）</label>
+        <label data-i18n="mapNameLabel">Map Name (HOF [name])</label>
         <input id="mapName" type="text" value="ProjectTsingYi">
       </div>
       <div class="field">
-        <label>輸出根目錄</label>
+        <label data-i18n="outputDirLabel">Output Root Directory</label>
         <input id="outputDir" type="text" value="">
       </div>
-      <button id="inspectBtn" onclick="inspectSelectedRoutes()">查詢已選路線資料</button>
+      <button id="inspectBtn" onclick="inspectSelectedRoutes()" data-i18n="inspectBtn">Inspect Selected Routes</button>
     </div>
 
     <div class="chips-bar" id="selectedRoutesBar"></div>
@@ -147,71 +159,254 @@ pre#log {
 
   <div id="inspectSection" style="display:none;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-      <div class="muted">目前檢視路線：<b id="activeInspectLabel" style="color:#60a5fa;font-size:1rem;">-</b>（點選上方任何路線標籤可切換檢視／微調其電牌或資料夾）</div>
+      <div class="muted">
+        <span data-i18n="viewingRoute">Inspecting route:</span>
+        <b id="activeInspectLabel" style="color:#60a5fa;font-size:1rem;">-</b>
+        <span data-i18n="viewingHint">(click any route chip above to inspect/customize its signs or folders)</span>
+      </div>
     </div>
     <div class="grid3">
       <div class="card">
-        <h2>電牌（presbc） <span id="presbcCount" class="badge">0</span></h2>
+        <h2><span data-i18n="presbcTitle">LED Displays (Presbc)</span> <span id="presbcCount" class="badge">0</span></h2>
         <div id="presbcList" class="sign-list"></div>
       </div>
 
       <div class="card">
-        <h2>政府開放數據 / DDU 收費 <span id="govBadge" class="badge">KMB / TD</span></h2>
+        <h2><span data-i18n="govTitle">HK Gov Open Data / DDU Fares</span> <span id="govBadge" class="badge">KMB / TD</span></h2>
         <div id="govSummary"></div>
       </div>
 
       <div class="card">
-        <h2>報站資料來源（CF / GPS） <span id="srBadge" class="badge">Auto</span></h2>
+        <h2><span data-i18n="srTitle">StopReporter Source (CF / GPS)</span> <span id="srBadge" class="badge">Auto</span></h2>
         <div class="field" style="margin-bottom:10px;">
-          <label>資料來源選擇（全域）</label>
+          <label data-i18n="srSourceLabel">Source Priority (Global)</label>
           <select id="srSource">
-            <option value="auto">自動優先（本機資料夾 → stopreporter2003 → 政府數據）</option>
-            <option value="local">指定本機路線資料夾</option>
-            <option value="drive">從 stopreporter2003 (Google Drive) 下載</option>
-            <option value="gov_only">僅用香港政府開放數據生成</option>
+            <option value="auto" data-i18n="srcAuto">Auto (Local Folder → StopReporter2003 → HK Gov Data)</option>
+            <option value="local" data-i18n="srcLocal">Local Route Folder Only</option>
+            <option value="drive" data-i18n="srcDrive">Download from StopReporter2003 (Google Drive)</option>
+            <option value="gov_only" data-i18n="srcGov">HK Gov Open Data Only</option>
           </select>
         </div>
         <div class="field" style="margin-bottom:10px;">
-          <label>此路線本機資料夾（如有）</label>
-          <input id="localFolder" type="text" placeholder="留空自動偵測" oninput="saveActiveOverride()">
+          <label data-i18n="localFolderLabel">Local Folder for This Route (Optional)</label>
+          <input id="localFolder" type="text" data-i18n-placeholder="localFolderPh" placeholder="Leave blank for auto-detect" oninput="saveActiveOverride()">
         </div>
         <div class="field">
-          <label>此路線 stopreporter2003 下載包</label>
+          <label data-i18n="drivePackLabel">StopReporter2003 Package for This Route</label>
           <select id="drivePack" onchange="saveActiveOverride()"></select>
         </div>
       </div>
     </div>
 
     <div class="card">
-      <h2>2. 選擇要生成的項目</h2>
+      <h2 data-i18n="step2Title">2. Select Outputs to Generate</h2>
       <div class="checks" style="margin-bottom:14px;">
-        <label><input type="checkbox" id="mode6WGPS" checked> 6字 GPS HOF + Mon</label>
-        <label><input type="checkbox" id="mode8WGPS" checked> 8字 GPS HOF + Mon</label>
-        <label><input type="checkbox" id="mode6WCF" checked> 6字 CF 卡 HOF（僅限舊版資料，自動配對）</label>
-        <label><input type="checkbox" id="optPresbc" checked> 下載全部已選電牌 + [addterminus]</label>
-        <label><input type="checkbox" id="optMon" checked> 生成 Mon 6字/8字 LED BMP</label>
-        <label><input type="checkbox" id="optSound" checked> 合併報站 Sound (48kHz WAV)</label>
-        <label><input type="checkbox" id="optDpip" checked> 生成全套 DPIP V2.1 貼圖 (7 個資料夾)</label>
-        <label><input type="checkbox" id="optDduZh" checked> 生成 DDU 中文目的地 (Light/Dark BMP)</label>
-        <label><input type="checkbox" id="optHof" checked> 生成合併 HOF 檔案 (含全部已選路線及 DDU 分段收費)</label>
+        <label><input type="checkbox" id="mode6WGPS" checked> <span data-i18n="opt6WGPS">6-Word GPS HOF + Mon</span></label>
+        <label><input type="checkbox" id="mode8WGPS" checked> <span data-i18n="opt8WGPS">8-Word GPS HOF + Mon</span></label>
+        <label><input type="checkbox" id="mode6WCF" checked> <span data-i18n="opt6WCF">6-Word CF Card HOF (Old CF data only, auto-matched)</span></label>
+        <label><input type="checkbox" id="optPresbc" checked> <span data-i18n="optPresbc">Download Selected LED Displays + [addterminus]</span></label>
+        <label><input type="checkbox" id="optMon" checked> <span data-i18n="optMon">Generate 6W/8W Mon LED BMPs</span></label>
+        <label><input type="checkbox" id="optSound" checked> <span data-i18n="optSound">Build StopReporter Sound (48kHz PCM WAV)</span></label>
+        <label><input type="checkbox" id="optDpip" checked> <span data-i18n="optDpip">Generate Full DPIP V2.1 Textures (7 Folders)</span></label>
+        <label><input type="checkbox" id="optDduZh" checked> <span data-i18n="optDduZh">Generate DDU Chinese Destinations (Light/Dark BMP)</span></label>
+        <label><input type="checkbox" id="optHof" checked> <span data-i18n="optHof">Generate Combined HOF Pack (All Selected Routes + DDU Fares)</span></label>
       </div>
-      <button id="buildBtn" class="build-btn" onclick="runBuild()">一鍵生成全部已選路線素材</button>
+      <button id="buildBtn" class="build-btn" onclick="runBuild()" data-i18n="buildBtn">Build All Selected Routes</button>
     </div>
   </div>
 
   <div class="card">
-    <h2>執行日誌與結果</h2>
-    <pre id="log">請加入一條或多條路線（無上限）並按「查詢已選路線資料」...</pre>
+    <h2 data-i18n="logTitle">Build Log &amp; Output Summary</h2>
+    <pre id="log"></pre>
   </div>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
 
+const I18N = {
+  en: {
+    pageTitle: 'OMSI 2 HK Bus StopReporter, LED Display, DPIP 2.1 & DDU Builder',
+    appTitle: 'HK Bus StopReporter, LED Display, DPIP 2.1 & DDU Builder',
+    appSub: 'Auto-integrates Presbc LED displays, HK Gov Open Data (routes/stops/section fares), StopReporter2003 (GPS & CF), 6/8-word LED, DPIP V2.1 & DDU Chinese destinations (unlimited routes in one HOF pack)',
+    openSim: 'Open StopReporter & DDU Simulator',
+    ready: 'Ready',
+    step1Title: '1. Select Routes (Unlimited) & Output Folder',
+    routeInputLabel: 'Add route(s) (space/comma separated, e.g. 43M, 51, 249M)',
+    routeInputPh: 'Enter route number(s) and press Enter...',
+    addRouteBtn: '+ Add Route',
+    mapNameLabel: 'Map Name (HOF [name])',
+    outputDirLabel: 'Output Root Directory',
+    inspectBtn: 'Inspect Selected Routes',
+    viewingRoute: 'Inspecting route:',
+    viewingHint: '(click any route chip above to inspect/customize its signs or folders)',
+    presbcTitle: 'LED Displays (Presbc)',
+    govTitle: 'HK Gov Open Data / DDU Fares',
+    srTitle: 'StopReporter Source (CF / GPS)',
+    srSourceLabel: 'Source Priority (Global)',
+    srcAuto: 'Auto (Local Folder → StopReporter2003 → HK Gov Data)',
+    srcLocal: 'Local Route Folder Only',
+    srcDrive: 'Download from StopReporter2003 (Google Drive)',
+    srcGov: 'HK Gov Open Data Only',
+    localFolderLabel: 'Local Folder for This Route (Optional)',
+    localFolderPh: 'Leave blank for auto-detect',
+    drivePackLabel: 'StopReporter2003 Package for This Route',
+    step2Title: '2. Select Outputs to Generate',
+    opt6WGPS: '6-Word GPS HOF + Mon',
+    opt8WGPS: '8-Word GPS HOF + Mon',
+    opt6WCF: '6-Word CF Card HOF (Old CF data only, auto-matched)',
+    optPresbc: 'Download Selected LED Displays + [addterminus]',
+    optMon: 'Generate 6W/8W Mon LED BMPs',
+    optSound: 'Build StopReporter Sound (48kHz PCM WAV)',
+    optDpip: 'Generate Full DPIP V2.1 Textures (7 Folders)',
+    optDduZh: 'Generate DDU Chinese Destinations (Light/Dark BMP)',
+    optHof: 'Generate Combined HOF Pack (All Selected Routes + DDU Fares)',
+    buildBtn: 'Build All Selected Routes',
+    logTitle: 'Build Log & Output Summary',
+    logInitial: 'Add one or more routes (unlimited) and click "Inspect Selected Routes"...',
+    selectedCount: n => `${n} route${n === 1 ? '' : 's'} selected · Unlimited`,
+    noRoutesHint: 'No routes selected. Enter route number(s) above and click "+ Add Route" or press Enter.',
+    clearAll: 'Clear All',
+    removeTitle: r => `Remove ${r}`,
+    loadingRoutes: 'Loading route list...',
+    loadedRoutes: n => `Loaded ${n} routes`,
+    loadFailed: 'Load failed',
+    initError: 'Initialization error: ',
+    inspectingN: n => `Inspecting ${n} route${n === 1 ? '' : 's'}...`,
+    inspectingLog: list => `Inspecting routes: ${list}...`,
+    inspectDone: n => `Inspected ${n} route${n === 1 ? '' : 's'}`,
+    signCount: n => `${n} display${n === 1 ? '' : 's'}`,
+    noPresbc: 'No Presbc displays found for this route (default [addterminus] will be generated).',
+    outDest: 'Outbound Destination:',
+    outStops: 'Outbound Stops:',
+    inDest: 'Inbound Destination:',
+    inStops: 'Inbound Stops:',
+    stopUnit: 'stops',
+    secPill: (i, seq, fare) => `Sec ${i} (Stop ${seq}): $${fare}`,
+    noDrivePack: '(No StopReporter2003 package found online)',
+    packCfTag: 'CF Old',
+    packGpsTag: 'GPS New',
+    localGpsTag: 'Local GPS',
+    localCfTag: 'Local CF',
+    drivePacksFound: n => `${n} online pack${n === 1 ? '' : 's'}`,
+    useGovData: 'HK Gov Data',
+    buildingN: n => `Building ${n} route${n === 1 ? '' : 's'}...`,
+    buildingLog: (n, list) => `Building combined pack for ${n} route(s) (${list}) — downloading displays, synthesizing WAVs, rendering Mon / DPIP 2.1 / DDU BMPs & HOF...`,
+    buildDone: n => `Finished building ${n} route${n === 1 ? '' : 's'}!`,
+    buildFailed: 'Build failed',
+    buildError: 'Build error: ',
+  },
+  'zh-HK': {
+    pageTitle: 'OMSI 2 香港巴士報站・電牌・DPIP 2.1・DDU 一鍵生成器',
+    appTitle: '香港巴士報站・電牌・DPIP 2.1・DDU 一鍵生成器',
+    appSub: '自動整合 presbc 電牌、香港政府開放數據（路線／站點／分段收費）、stopreporter2003 報站、6/8字 LED、DPIP V2.1 及 DDU 中文目的地（支援無限多路線合併成單一 HOF 包）',
+    openSim: '開啟報站機・DDU 模擬器',
+    ready: '就緒',
+    step1Title: '1. 選擇路線（可多選・無上限）與輸出位置',
+    routeInputLabel: '輸入單條或多條路線（空格／逗號分隔，如 43M, 51, 249M）',
+    routeInputPh: '輸入路線編號後按 Enter 或加入...',
+    addRouteBtn: '＋ 加入路線',
+    mapNameLabel: '地圖名稱（HOF [name]）',
+    outputDirLabel: '輸出根目錄',
+    inspectBtn: '查詢已選路線資料',
+    viewingRoute: '目前檢視路線：',
+    viewingHint: '（點選上方任何路線標籤可切換檢視／微調其電牌或資料夾）',
+    presbcTitle: '電牌（presbc）',
+    govTitle: '政府開放數據 / DDU 收費',
+    srTitle: '報站資料來源（CF / GPS）',
+    srSourceLabel: '資料來源選擇（全域）',
+    srcAuto: '自動優先（本機資料夾 → stopreporter2003 → 政府數據）',
+    srcLocal: '指定本機路線資料夾',
+    srcDrive: '從 stopreporter2003 (Google Drive) 下載',
+    srcGov: '僅用香港政府開放數據生成',
+    localFolderLabel: '此路線本機資料夾（如有）',
+    localFolderPh: '留空自動偵測',
+    drivePackLabel: '此路線 stopreporter2003 下載包',
+    step2Title: '2. 選擇要生成的項目',
+    opt6WGPS: '6字 GPS HOF + Mon',
+    opt8WGPS: '8字 GPS HOF + Mon',
+    opt6WCF: '6字 CF 卡 HOF（僅限舊版資料，自動配對）',
+    optPresbc: '下載全部已選電牌 + [addterminus]',
+    optMon: '生成 Mon 6字/8字 LED BMP',
+    optSound: '合併報站 Sound (48kHz PCM WAV)',
+    optDpip: '生成全套 DPIP V2.1 貼圖 (7 個資料夾)',
+    optDduZh: '生成 DDU 中文目的地 (Light/Dark BMP)',
+    optHof: '生成合併 HOF 檔案 (含全部已選路線及 DDU 分段收費)',
+    buildBtn: '一鍵生成全部已選路線素材',
+    logTitle: '執行日誌與結果',
+    logInitial: '請加入一條或多條路線（無上限）並按「查詢已選路線資料」...',
+    selectedCount: n => `已選 ${n} 條路線・無上限`,
+    noRoutesHint: '尚未選擇路線，請在上方輸入路線編號後按「＋ 加入路線」或 Enter',
+    clearAll: '清空全部',
+    removeTitle: r => `移除 ${r}`,
+    loadingRoutes: '載入路線清單...',
+    loadedRoutes: n => `已載入 ${n} 條路線`,
+    loadFailed: '載入失敗',
+    initError: '初始化錯誤: ',
+    inspectingN: n => `查詢 ${n} 條路線中...`,
+    inspectingLog: list => `正在查詢路線：${list}...`,
+    inspectDone: n => `已完成 ${n} 條路線查詢`,
+    signCount: n => `${n} 個電牌`,
+    noPresbc: 'presbc 暫無此路線電牌（將自動產生預設 [addterminus]）',
+    outDest: '去程目的地：',
+    outStops: '去程站數：',
+    inDest: '回程目的地：',
+    inStops: '回程站數：',
+    stopUnit: '站',
+    secPill: (i, seq, fare) => `第${i}段 (站${seq}): $${fare}`,
+    noDrivePack: '（網站暫無找到對應下載包）',
+    packCfTag: 'CF 舊版',
+    packGpsTag: 'GPS 新版',
+    localGpsTag: '本機GPS',
+    localCfTag: '本機CF舊版',
+    drivePacksFound: n => `找到 ${n} 個網盤包`,
+    useGovData: '使用政府數據',
+    buildingN: n => `正在生成 ${n} 條路線...`,
+    buildingLog: (n, list) => `開始合併生成 ${n} 條路線 (${list}) 的全部素材與統一 HOF，請稍候...`,
+    buildDone: n => `全部 ${n} 條路線生成完成！`,
+    buildFailed: '生成失敗',
+    buildError: '生成錯誤: ',
+  },
+};
+
+let currentLang = localStorage.getItem('omsi_builder_lang') || 'en';
+if (!I18N[currentLang]) currentLang = 'en';
+
+function t(key, ...args) {
+  const entry = I18N[currentLang][key] ?? I18N.en[key] ?? key;
+  return typeof entry === 'function' ? entry(...args) : entry;
+}
+
+function applyLanguage() {
+  document.documentElement.lang = currentLang;
+  document.title = t('pageTitle');
+  $('langSelect').value = currentLang;
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const k = el.getAttribute('data-i18n');
+    el.textContent = t(k);
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+    el.placeholder = t(el.getAttribute('data-i18n-placeholder'));
+  });
+  if (!$('log').dataset.hasOutput) {
+    $('log').textContent = t('logInitial');
+  }
+  renderSelectedChips();
+  if (activeRoute && inspectCache.has(activeRoute)) {
+    renderInspectPanel(activeRoute);
+  }
+}
+
+function setLanguage(lang) {
+  currentLang = I18N[lang] ? lang : 'en';
+  localStorage.setItem('omsi_builder_lang', currentLang);
+  applyLanguage();
+}
+
 let selectedRoutes = ['43M'];
 let activeRoute = '43M';
-const inspectCache = new Map();   // route -> inspect JSON
-const routeOverrides = new Map(); // route -> { selected_sign_codes, local_route_folder, drive_file_id }
+const inspectCache = new Map();
+const routeOverrides = new Map();
 
 function setStatus(txt, cls = '') {
   const b = $('statusBadge');
@@ -221,10 +416,10 @@ function setStatus(txt, cls = '') {
 
 function renderSelectedChips() {
   const bar = $('selectedRoutesBar');
-  $('selectedCountBadge').textContent = `已選 ${selectedRoutes.length} 條路線・無上限`;
+  $('selectedCountBadge').textContent = t('selectedCount', selectedRoutes.length);
   $('selectedCountBadge').className = 'badge ' + (selectedRoutes.length ? 'ok' : 'warn');
   if (!selectedRoutes.length) {
-    bar.innerHTML = '<span class="muted">尚未選擇路線，請在上方輸入路線編號後按「＋ 加入路線」或 Enter</span>';
+    bar.innerHTML = `<span class="muted">${t('noRoutesHint')}</span>`;
     return;
   }
   bar.innerHTML = selectedRoutes.map(r => {
@@ -232,9 +427,9 @@ function renderSelectedChips() {
     const isIns = inspectCache.has(r) ? ' inspected' : '';
     return `<span class="chip${isAct}${isIns}" onclick="selectActiveRoute('${r}')">
       ${r}
-      <span class="rm" title="移除 ${r}" onclick="event.stopPropagation(); removeRoute('${r}')">×</span>
+      <span class="rm" title="${t('removeTitle', r)}" onclick="event.stopPropagation(); removeRoute('${r}')">×</span>
     </span>`;
-  }).join('') + `<button class="sec" style="margin-left:auto;padding:4px 10px;font-size:.78rem;" onclick="clearRoutes()">清空全部</button>`;
+  }).join('') + `<button class="sec" style="margin-left:auto;padding:4px 10px;font-size:.78rem;" onclick="clearRoutes()">${t('clearAll')}</button>`;
 }
 
 function addRoutesFromInput() {
@@ -304,7 +499,7 @@ function renderInspectPanel(route) {
 
   const ov = routeOverrides.get(route) || {};
   const signs = data.presbc_signs || [];
-  $('presbcCount').textContent = `${signs.length} 個電牌`;
+  $('presbcCount').textContent = t('signCount', signs.length);
   $('presbcCount').className = 'badge ' + (signs.length ? 'ok' : 'warn');
   const selSet = ov.selected_sign_codes ? new Set(ov.selected_sign_codes) : null;
   $('presbcList').innerHTML = signs.length
@@ -316,21 +511,21 @@ function renderInspectPanel(route) {
           <span>${s.dest_zh || ''} <span class="muted">${s.dest_en || ''}</span></span>
         </label>`;
       }).join('')
-    : '<div class="muted">presbc 暫無此路線電牌（將自動產生預設 [addterminus]）</div>';
+    : `<div class="muted">${t('noPresbc')}</div>`;
 
   const g = data.gov_data || {};
   const out = g.outbound || {};
   const inn = g.inbound || {};
   $('govBadge').textContent = g.company || 'HK Gov';
   $('govBadge').className = 'badge ok';
-  const renderSecs = secs => (secs || []).map((s, i) => `<span class="fare-pill">第${i+1}段 (站${s.start_seq}): $${s.fare.toFixed(1)}</span>`).join('');
+  const renderSecs = secs => (secs || []).map((s, i) => `<span class="fare-pill">${t('secPill', i + 1, s.start_seq, s.fare.toFixed(1))}</span>`).join('');
   $('govSummary').innerHTML = `
-    <div class="kv"><b>去程目的地：</b>${out.dest_tc || '-'} <span class="muted">(${out.dest_en || '-'})</span></div>
-    <div class="kv"><b>去程站數：</b>${(out.stops || []).length} 站</div>
+    <div class="kv"><b>${t('outDest')}</b> ${out.dest_tc || '-'} <span class="muted">(${out.dest_en || '-'})</span></div>
+    <div class="kv"><b>${t('outStops')}</b> ${(out.stops || []).length} ${t('stopUnit')}</div>
     <div class="fares">${renderSecs(out.sections)}</div>
     <hr style="border:0;border-top:1px solid var(--border);margin:10px 0;">
-    <div class="kv"><b>回程目的地：</b>${inn.dest_tc || '-'} <span class="muted">(${inn.dest_en || '-'})</span></div>
-    <div class="kv"><b>回程站數：</b>${(inn.stops || []).length} 站</div>
+    <div class="kv"><b>${t('inDest')}</b> ${inn.dest_tc || '-'} <span class="muted">(${inn.dest_en || '-'})</span></div>
+    <div class="kv"><b>${t('inStops')}</b> ${(inn.stops || []).length} ${t('stopUnit')}</div>
     <div class="fares">${renderSecs(inn.sections)}</div>
   `;
 
@@ -344,18 +539,18 @@ function renderInspectPanel(route) {
   const packs = data.stopreporter_packs || [];
   const sel = $('drivePack');
   sel.innerHTML = packs.length
-    ? packs.map(p => `<option value="${p.drive_id}">[${p.pack_type === 'CF' ? 'CF 舊版' : 'GPS 新版'} | ${p.category}] ${p.label} — ${p.description}</option>`).join('')
-    : '<option value="">（網站暫無找到對應下載包）</option>';
+    ? packs.map(p => `<option value="${p.drive_id}">[${p.pack_type === 'CF' ? t('packCfTag') : t('packGpsTag')} | ${p.category}] ${p.label} — ${p.description}</option>`).join('')
+    : `<option value="">${t('noDrivePack')}</option>`;
   if (ov.drive_file_id) sel.value = ov.drive_file_id;
 
-  const localTags = [localGps ? '本機GPS' : '', localCf ? '本機CF舊版' : ''].filter(Boolean).join('+');
-  $('srBadge').textContent = localTags || (packs.length ? `找到 ${packs.length} 個網盤包` : '使用政府數據');
+  const localTags = [localGps ? t('localGpsTag') : '', localCf ? t('localCfTag') : ''].filter(Boolean).join(' + ');
+  $('srBadge').textContent = localTags || (packs.length ? t('drivePacksFound', packs.length) : t('useGovData'));
   $('srBadge').className = 'badge ' + (locals.length || packs.length ? 'ok' : 'warn');
 }
 
 async function loadInitialRoutes() {
   try {
-    setStatus('載入路線清單...');
+    setStatus(t('loadingRoutes'));
     const res = await fetch('/api/routes');
     const data = await res.json();
     $('outputDir').value = data.default_output_dir || '';
@@ -366,10 +561,11 @@ async function loadInitialRoutes() {
       opt.value = r;
       dl.appendChild(opt);
     });
-    setStatus(`已載入 ${data.routes.length} 條路線`, 'ok');
+    setStatus(t('loadedRoutes', data.routes.length), 'ok');
   } catch (e) {
-    setStatus('載入失敗', 'warn');
-    $('log').textContent = '初始化錯誤: ' + e;
+    setStatus(t('loadFailed'), 'warn');
+    $('log').dataset.hasOutput = '1';
+    $('log').textContent = t('initError') + e;
   }
 }
 
@@ -378,8 +574,9 @@ async function inspectSelectedRoutes() {
   if (!selectedRoutes.length) return;
 
   $('inspectBtn').disabled = true;
-  setStatus(`查詢 ${selectedRoutes.length} 條路線中...`);
-  $('log').textContent = `正在查詢路線：${selectedRoutes.join(', ')}...`;
+  setStatus(t('inspectingN', selectedRoutes.length));
+  $('log').dataset.hasOutput = '1';
+  $('log').textContent = t('inspectingLog', selectedRoutes.join(', '));
 
   const summary = [];
   const queue = [...selectedRoutes];
@@ -389,7 +586,7 @@ async function inspectSelectedRoutes() {
       try {
         const res = await fetch(`/api/route/${encodeURIComponent(r)}/inspect`);
         const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || '查詢失敗');
+        if (!res.ok) throw new Error(data.detail || 'Inspect failed');
         inspectCache.set(r, data);
         summary.push({
           route: r,
@@ -414,7 +611,7 @@ async function inspectSelectedRoutes() {
     renderInspectPanel(activeRoute);
   }
   $('log').textContent = JSON.stringify(summary, null, 2);
-  setStatus(`已完成 ${selectedRoutes.length} 條路線查詢`, 'ok');
+  setStatus(t('inspectDone', selectedRoutes.length), 'ok');
   $('inspectBtn').disabled = false;
 }
 
@@ -449,8 +646,9 @@ async function runBuild() {
   };
 
   $('buildBtn').disabled = true;
-  setStatus(`正在生成 ${selectedRoutes.length} 條路線...`);
-  $('log').textContent = `開始合併生成 ${selectedRoutes.length} 條路線 (${selectedRoutes.join(', ')}) 的全部素材與統一 HOF，請稍候...`;
+  setStatus(t('buildingN', selectedRoutes.length));
+  $('log').dataset.hasOutput = '1';
+  $('log').textContent = t('buildingLog', selectedRoutes.length, selectedRoutes.join(', '));
 
   try {
     const res = await fetch('/api/build', {
@@ -459,12 +657,12 @@ async function runBuild() {
       body: JSON.stringify(payload),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || '生成失敗');
+    if (!res.ok) throw new Error(data.detail || 'Build failed');
     $('log').textContent = JSON.stringify(data, null, 2);
-    setStatus(`全部 ${selectedRoutes.length} 條路線生成完成！`, 'ok');
+    setStatus(t('buildDone', selectedRoutes.length), 'ok');
   } catch (e) {
-    setStatus('生成失敗', 'warn');
-    $('log').textContent = '生成錯誤: ' + e;
+    setStatus(t('buildFailed'), 'warn');
+    $('log').textContent = t('buildError') + e;
   } finally {
     $('buildBtn').disabled = false;
   }
@@ -477,7 +675,7 @@ $('routeInput').addEventListener('keydown', e => {
   }
 });
 
-renderSelectedChips();
+applyLanguage();
 loadInitialRoutes();
 </script>
 </body>
