@@ -4,6 +4,9 @@ and GPShoilun.osc / ddu_pos.osc rules:
   - 8W All / 8W(HR) All: words=8 (Stop 1 welcome e.g. '43M_Y0101', NEVER '_' or '!')
   - 6W CF: words=6, is_cf=True (ONLY built from old CF data!)
   - String 1 = '<Engsec:02d> <Pthsec:02d>' (distinct Cantonese & English durations!)
+  - Multi-route: supports UNLIMITED routes in one HOF; every route emits strictly 2
+    [infosystem_trip] entries (outbound + inbound/mirrored) so GPShoilun.osc & ddu_pos.osc
+    '+2' route scanning stays aligned with no max route cap.
 """
 from __future__ import annotations
 
@@ -53,6 +56,14 @@ def _pick_presbc_blocks(presbc_hof_blocks: dict[str, list[str]], prefs: tuple[st
     return []
 
 
+def _extract_terminus_code(block: str) -> str:
+    lines = [l.strip() for l in block.splitlines()]
+    for i, l in enumerate(lines):
+        if l.lower() in ("[addterminus]", "[addterminus_allexit]") and i + 1 < len(lines):
+            return lines[i + 1]
+    return ""
+
+
 def _format_busstop_cherryland(
     stop: ParsedStop,
     words: int,
@@ -86,42 +97,15 @@ def _format_busstop_cherryland(
     return "\n".join(lines)
 
 
-def build_hof_text(
+def build_multi_route_hof_text(
     map_name: str,
-    route: str,
     variant_label: str,
     words: int,
     is_cf: bool,
-    sections: dict[str, list[ParsedStop]],
-    gov_data: dict[str, Any],
-    presbc_terminus_blocks: list[str] | None = None,
+    route_entries: list[dict[str, Any]],
+    prefs: tuple[str, ...] = ("hof_Double.txt",),
 ) -> str:
-    route = route.upper()
-    out_meta = gov_data.get("outbound", {})
-    in_meta = gov_data.get("inbound", {})
-
-    y_stops = sections.get("Y") or []
-    z_stops = sections.get("Z") or []
-    # Circular route without $4.txt: mirror Y for trip 2 so DDU's even/odd trip pairing stays valid
-    effective_z = z_stops if z_stops else y_stops
-
-    dest_out_en = _title_en(out_meta.get("dest_en", "")) or (
-        _title_en(y_stops[-1].english_name) if y_stops else f"{route} Outbound"
-    )
-    dest_in_en = _title_en(in_meta.get("dest_en", "")) or (
-        _title_en(effective_z[-1].english_name) if effective_z else dest_out_en
-    )
-
-    sec_out = out_meta.get("sections") or [{"start_seq": 1, "fare": 0.0}]
-    sec_in = in_meta.get("sections") or sec_out
-    fare_out = sec_out[0]["fare"]
-    fare_in = sec_in[0]["fare"]
-    sec_count_out = max(1, min(5, len(sec_out)))
-    sec_count_in = max(1, min(5, len(sec_in)))
-
-    extra_fare_out = {s["start_seq"]: s["fare"] for s in sec_out[1:]}
-    extra_fare_in = {s["start_seq"]: s["fare"] for s in sec_in[1:]}
-
+    """Build a single Cherryland V6 KMB GX HOF combining unlimited routes."""
     out: list[str] = [
         "[name]",
         f"{map_name}(GX) {variant_label}",
@@ -149,50 +133,89 @@ def build_hof_text(
         "",
     ]
 
-    if presbc_terminus_blocks:
-        for blk in presbc_terminus_blocks:
-            out.append(blk.strip())
-            out.append("")
-            out.append("")
-    else:
-        for suffix, dest_en in (("Y", dest_out_en), ("Z", dest_in_en)):
-            out.extend([
-                "[addterminus]",
-                get_destination_code(route + suffix),
-                f"{route} {dest_en}",
-                "", "", "", "", "",
-                f"{map_name}\\{route}{suffix}.bmp",
-                ".........................",
-                "",
-                "",
-            ])
+    prepared: list[dict[str, Any]] = []
+    seen_term_codes: set[str] = {"00000"}
 
-    # DDU Info busstop (Stop 0, Cherryland V6 style)
-    out.extend([
-        "[addbusstop]",
-        route,
-        f"{dest_out_en}        {sec_count_out}",
-        f"{dest_in_en}       {sec_count_in}",
-        f"${fare_out:.1f}",
-        f"${fare_in:.1f}",
-        ".........................",
-        "",
-        "",
-    ])
+    # 1. [addterminus] blocks across all routes (deduplicated by code)
+    for entry in route_entries:
+        route = str(entry["route"]).strip().upper()
+        sections = entry.get("sections") or {}
+        gov_data = entry.get("gov_data") or {}
+        presbc_blocks = entry.get("presbc_terminus_blocks")
+        if presbc_blocks is None:
+            presbc_blocks = _pick_presbc_blocks(entry.get("presbc_hof_blocks") or {}, prefs)
 
-    # Only add handrail [addbusstop] if any stop in this route actually uses it (CF routes may not!)
-    hr_stops = [st for st in (y_stops + z_stops) if st.is_handrail]
-    seen_ids: set[str] = {route}
-    if hr_stops:
+        out_meta = gov_data.get("outbound", {})
+        in_meta = gov_data.get("inbound", {})
+        y_stops = sections.get("Y") or []
+        z_stops = sections.get("Z") or []
+        effective_y = y_stops if y_stops else z_stops
+        effective_z = z_stops if z_stops else y_stops
+        if not effective_y:
+            continue
+
+        dest_out_en = _title_en(out_meta.get("dest_en", "")) or (
+            _title_en(effective_y[-1].english_name) if effective_y else f"{route} Outbound"
+        )
+        dest_in_en = _title_en(in_meta.get("dest_en", "")) or (
+            _title_en(effective_z[-1].english_name) if effective_z else dest_out_en
+        )
+
+        if presbc_blocks:
+            for blk in presbc_blocks:
+                code = _extract_terminus_code(blk)
+                if code and code in seen_term_codes:
+                    continue
+                if code:
+                    seen_term_codes.add(code)
+                out.append(blk.strip())
+                out.append("")
+                out.append("")
+        else:
+            for suffix, dest_en in (("Y", dest_out_en), ("Z", dest_in_en)):
+                code = get_destination_code(route + suffix)
+                if code in seen_term_codes:
+                    continue
+                seen_term_codes.add(code)
+                out.extend([
+                    "[addterminus]",
+                    code,
+                    f"{route} {dest_en}",
+                    "", "", "", "", "",
+                    f"{map_name}\\{route}{suffix}.bmp",
+                    ".........................",
+                    "",
+                    "",
+                ])
+
+        prepared.append({
+            "route": route,
+            "y_stops": y_stops,
+            "z_stops": z_stops,
+            "effective_y": effective_y,
+            "effective_z": effective_z,
+            "dest_out_en": dest_out_en,
+            "dest_in_en": dest_in_en,
+            "out_meta": out_meta,
+            "in_meta": in_meta,
+        })
+
+    # 2. Shared Handrail [addbusstop] (emitted once if any route uses it)
+    seen_ids: set[str] = set()
+    all_hr = [
+        st
+        for item in prepared
+        for st in (item["y_stops"] + item["z_stops"])
+        if st.is_handrail
+    ]
+    if all_hr:
         hr_id = HANDRAIL_ID_CF if is_cf else HANDRAIL_ID
-        hr_eng = hr_stops[0].eng_sec
-        hr_pth = hr_stops[0].pth_sec
         seen_ids.add(hr_id)
         out.extend([
             "[addbusstop]",
             hr_id,
             HANDRAIL_EN,
-            f"{hr_eng:02d} {hr_pth:02d}",
+            f"{all_hr[0].eng_sec:02d} {all_hr[0].pth_sec:02d}",
             hr_id,
             hr_id,
             ".........................",
@@ -200,65 +223,149 @@ def build_hof_text(
             "",
         ])
 
-    for sec_key, stops in (("Y", y_stops), ("Z", z_stops)):
-        valid_counter = 0
-        prev_stop_num: str | None = None
-        for idx, st in enumerate(stops):
-            if st.is_handrail:
-                continue
-            is_second_last = (idx == len(stops) - 1) and len(stops) >= 2 and not st.is_welcome
-            sid = st.stop_id(words=words, is_cf=is_cf, is_second_last=is_second_last)
-            if sid in seen_ids:
-                continue
-            seen_ids.add(sid)
+    # 3. DDU Stop 0 + All Busstops across all routes (deduplicated via seen_ids)
+    for item in prepared:
+        route = item["route"]
+        sec_out = item["out_meta"].get("sections") or [{"start_seq": 1, "fare": 0.0}]
+        sec_in = item["in_meta"].get("sections") or sec_out
+        fare_out = sec_out[0]["fare"]
+        fare_in = sec_in[0]["fare"]
+        sec_count_out = max(1, min(5, len(sec_out)))
+        sec_count_in = max(1, min(5, len(sec_in)))
 
-            sf_out = None
-            sf_ret = None
-            if not st.is_welcome and not st.is_section_fare and st.stop_number != prev_stop_num:
-                prev_stop_num = st.stop_number
-                valid_counter += 1
-                if sec_key == "Y" and valid_counter in extra_fare_out:
-                    sf_out = extra_fare_out[valid_counter]
-                elif sec_key == "Z" and valid_counter in extra_fare_in:
-                    sf_ret = extra_fare_in[valid_counter]
+        extra_fare_out = {s["start_seq"]: s["fare"] for s in sec_out[1:]}
+        extra_fare_in = {s["start_seq"]: s["fare"] for s in sec_in[1:]}
 
-            out.append(_format_busstop_cherryland(
-                st,
-                words=words,
-                is_cf=is_cf,
-                is_second_last=is_second_last,
-                section_fare_out=sf_out,
-                section_fare_ret=sf_ret,
-            ))
+        if route not in seen_ids:
+            seen_ids.add(route)
+            out.extend([
+                "[addbusstop]",
+                route,
+                f"{item['dest_out_en']}        {sec_count_out}",
+                f"{item['dest_in_en']}       {sec_count_in}",
+                f"${fare_out:.1f}",
+                f"${fare_in:.1f}",
+                ".........................",
+                "",
+                "",
+            ])
+
+        for sec_key, stops in (("Y", item["y_stops"]), ("Z", item["z_stops"])):
+            valid_counter = 0
+            prev_stop_num: str | None = None
+            for idx, st in enumerate(stops):
+                if st.is_handrail:
+                    continue
+                is_second_last = (idx == len(stops) - 1) and len(stops) >= 2 and not st.is_welcome
+                sid = st.stop_id(words=words, is_cf=is_cf, is_second_last=is_second_last)
+                if sid in seen_ids:
+                    continue
+                seen_ids.add(sid)
+
+                sf_out = None
+                sf_ret = None
+                if not st.is_welcome and not st.is_section_fare and not st.is_octopus_remind and st.stop_number != prev_stop_num:
+                    prev_stop_num = st.stop_number
+                    valid_counter += 1
+                    if sec_key == "Y" and valid_counter in extra_fare_out:
+                        sf_out = extra_fare_out[valid_counter]
+                    elif sec_key == "Z" and valid_counter in extra_fare_in:
+                        sf_ret = extra_fare_in[valid_counter]
+
+                out.append(_format_busstop_cherryland(
+                    st,
+                    words=words,
+                    is_cf=is_cf,
+                    is_second_last=is_second_last,
+                    section_fare_out=sf_out,
+                    section_fare_ret=sf_ret,
+                ))
+                out.append("")
+                out.append("")
+
+    # 4. [infosystem_trip] & [infosystem_busstop_list] (strictly 2 trips per route for +2 scanning)
+    trip_counter = 1
+    for item in prepared:
+        route = item["route"]
+        for sec_key, stops, dest_label in (
+            ("Y", item["effective_y"], item["dest_out_en"]),
+            ("Z", item["effective_z"], item["dest_in_en"]),
+        ):
+            term_code = get_destination_code(route + sec_key)
+            out.extend([
+                "[infosystem_trip]",
+                str(trip_counter),
+                dest_label,
+                term_code,
+                "XXX",
+                "",
+                "[infosystem_busstop_list]",
+                str(len(stops) + 2),
+                route,
+            ])
+            for idx, st in enumerate(stops):
+                is_second_last = (idx == len(stops) - 1) and len(stops) >= 2 and not st.is_welcome
+                out.append(st.stop_id(words=words, is_cf=is_cf, is_second_last=is_second_last))
+            out.append("Blank")
             out.append("")
             out.append("")
-
-    # [infosystem_trip] & [infosystem_busstop_list]
-    for trip_num, sec_key, stops in (("1", "Y", y_stops), ("2", "Z", effective_z)):
-        if not stops:
-            continue
-        dest_label = dest_out_en if sec_key == "Y" else dest_in_en
-        term_code = get_destination_code(route + sec_key)
-        # Count = 1 (route DDU stop 0) + len(stops) + 1 (Blank terminator)
-        out.extend([
-            "[infosystem_trip]",
-            trip_num,
-            dest_label,
-            term_code,
-            "XXX",
-            "",
-            "[infosystem_busstop_list]",
-            str(len(stops) + 2),
-            route,
-        ])
-        for idx, st in enumerate(stops):
-            is_second_last = (idx == len(stops) - 1) and len(stops) >= 2 and not st.is_welcome
-            out.append(st.stop_id(words=words, is_cf=is_cf, is_second_last=is_second_last))
-        out.append("Blank")
-        out.append("")
-        out.append("")
+            trip_counter += 1
 
     return "\r\n".join(out)
+
+
+def build_hof_text(
+    map_name: str,
+    route: str,
+    variant_label: str,
+    words: int,
+    is_cf: bool,
+    sections: dict[str, list[ParsedStop]],
+    gov_data: dict[str, Any],
+    presbc_terminus_blocks: list[str] | None = None,
+) -> str:
+    return build_multi_route_hof_text(
+        map_name=map_name,
+        variant_label=variant_label,
+        words=words,
+        is_cf=is_cf,
+        route_entries=[{
+            "route": route,
+            "sections": sections,
+            "gov_data": gov_data,
+            "presbc_terminus_blocks": presbc_terminus_blocks,
+        }],
+    )
+
+
+def write_hofs_for_routes(
+    output_dir: Path,
+    map_name: str,
+    modes: list[str],
+    route_entries: list[dict[str, Any]],
+) -> dict[str, str]:
+    if not route_entries:
+        return {}
+    hof_dir = output_dir / "Documents" / f"{map_name} KMB GX HOF"
+    hof_dir.mkdir(parents=True, exist_ok=True)
+
+    written: dict[str, str] = {}
+    for mode in modes:
+        variants = CHERRYLAND_VARIANTS.get(mode.upper(), [(mode, ("hof_Double.txt",), 6, mode.upper() == "6WCF")])
+        for variant_label, prefs, words, is_cf in variants:
+            txt = build_multi_route_hof_text(
+                map_name=map_name,
+                variant_label=variant_label,
+                words=words,
+                is_cf=is_cf,
+                route_entries=route_entries,
+                prefs=prefs,
+            )
+            fname = f"{map_name}(GX) {variant_label}.hof"
+            p = hof_dir / fname
+            p.write_bytes(txt.encode("cp950", errors="replace"))
+            written[variant_label] = str(p)
+    return written
 
 
 def write_hofs_for_modes(
@@ -270,17 +377,14 @@ def write_hofs_for_modes(
     gov_data: dict[str, Any],
     presbc_hof_blocks: dict[str, list[str]],
 ) -> dict[str, str]:
-    hof_dir = output_dir / "Documents" / f"{map_name} KMB GX HOF"
-    hof_dir.mkdir(parents=True, exist_ok=True)
-
-    written: dict[str, str] = {}
-    for mode in modes:
-        variants = CHERRYLAND_VARIANTS.get(mode.upper(), [(mode, ("hof_Double.txt",), 6, mode.upper() == "6WCF")])
-        for variant_label, prefs, words, is_cf in variants:
-            blocks = _pick_presbc_blocks(presbc_hof_blocks, prefs)
-            txt = build_hof_text(map_name, route, variant_label, words, is_cf, sections, gov_data, blocks)
-            fname = f"{map_name}(GX) {variant_label}.hof"
-            p = hof_dir / fname
-            p.write_bytes(txt.encode("cp950", errors="replace"))
-            written[variant_label] = str(p)
-    return written
+    return write_hofs_for_routes(
+        output_dir=output_dir,
+        map_name=map_name,
+        modes=modes,
+        route_entries=[{
+            "route": route,
+            "sections": sections,
+            "gov_data": gov_data,
+            "presbc_hof_blocks": presbc_hof_blocks,
+        }],
+    )
