@@ -1,0 +1,38 @@
+# Cache & Python bytecode
+__pycache__/
+*.py[cod]
+.cache/
+omsi_builder/.cache/
+
+# Generated outputs & temp folders
+builder_output/
+builder_output_*/
+outputdpip/
+outputimage/
+outputimage8/
+outputinfo/
+outputsound/
+outputtxt/
+temp/
+
+# Local legacy archives, backups & map packs
+backup/
+final hof/
+hof creator/
+Mon/
+ProjectTsingYi/
+ProjectTY/
+sed/
+sound backup/
+version 9-copy/
+*.jar
+*.rar
+*.7z
+*.zip
+
+# System fonts, unused audio spacers & OS metadata
+bin/*.ttc
+bin/*.ttf
+bin/*.mp3
+Thumbs.db
+.DS_Store

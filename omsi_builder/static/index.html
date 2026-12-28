@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OMSI 2 香港巴士報站・電牌・DPIP 2.1・DDU 一鍵生成器</title>
+<style>
+:root {
+  --bg: #0b1120;
+  --card: #131c31;
+  --card2: #1a2540;
+  --border: #2a3a5e;
+  --primary: #3b82f6;
+  --primary-h: #2563eb;
+  --accent: #ef4444;
+  --ok: #10b981;
+  --warn: #f59e0b;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: "Microsoft JhengHei", "Segoe UI", system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.55;
+  padding: 24px;
+}
+.wrap { max-width: 1220px; margin: 0 auto; }
+header {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 12px; margin-bottom: 22px; padding-bottom: 16px; border-bottom: 1px solid var(--border);
+}
+header h1 { font-size: 1.55rem; font-weight: 700; }
+header h1 span { color: #f87171; }
+header p { color: var(--muted); font-size: 0.9rem; }
+.card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 14px; padding: 18px 20px; margin-bottom: 16px;
+}
+.card h2 { font-size: 1.05rem; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+.badge {
+  font-size: 0.75rem; padding: 2px 8px; border-radius: 999px;
+  background: var(--card2); color: var(--muted); border: 1px solid var(--border);
+}
+.badge.ok { color: #34d399; border-color: #065f46; background: #064e3b55; }
+.badge.warn { color: #fbbf24; border-color: #92400e; background: #78350f55; }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.field { display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 170px; }
+.field label { font-size: 0.82rem; color: var(--muted); }
+input[type=text], select {
+  background: #0f172a; border: 1px solid var(--border); color: var(--text);
+  padding: 10px 12px; border-radius: 9px; font-size: 0.95rem; outline: none;
+}
+input[type=text]:focus, select:focus { border-color: var(--primary); }
+button {
+  background: var(--primary); color: #fff; border: none; border-radius: 9px;
+  padding: 10px 18px; font-size: 0.95rem; font-weight: 600; cursor: pointer;
+  transition: background .15s;
+}
+button:hover { background: var(--primary-h); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button.build-btn { background: var(--ok); padding: 12px 26px; font-size: 1.02rem; }
+button.build-btn:hover { background: #059669; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+.checks { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+.checks label { display: flex; align-items: center; gap: 6px; font-size: 0.9rem; cursor: pointer; }
+.sign-list {
+  max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;
+}
+.sign-item {
+  display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+  background: var(--card2); border-radius: 8px; font-size: 0.86rem;
+}
+.sign-code { font-weight: 700; color: #60a5fa; min-width: 56px; }
+.kv { font-size: 0.88rem; margin-bottom: 6px; }
+.kv b { color: #cbd5e1; }
+.fares { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.fare-pill {
+  background: #1e293b; border: 1px solid var(--border); border-radius: 6px;
+  padding: 3px 8px; font-size: 0.8rem; color: #fde68a;
+}
+pre#log {
+  background: #070b14; border: 1px solid var(--border); border-radius: 10px;
+  padding: 14px; font-size: 0.83rem; overflow-x: auto; max-height: 360px;
+  color: #a7f3d0; white-space: pre-wrap;
+}
+.muted { color: var(--muted); font-size: 0.85rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1><span>OMSI 2</span> 香港巴士報站・電牌・DPIP 2.1・DDU 一鍵生成器</h1>
+      <p>自動整合 presbc 電牌、香港政府開放數據（路線／站點／分段收費）、stopreporter2003 報站、6/8字 LED、DPIP V2.1 及 DDU 中文目的地</p>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <a href="/simulator" target="_blank" style="text-decoration:none;background:#0d9488;color:#fff;padding:7px 14px;border-radius:8px;font-size:.86rem;font-weight:600;">開啟報站機・DDU 模擬器</a>
+      <div id="statusBadge" class="badge">就緒</div>
+    </div>
+  </header>
+
+  <div class="card">
+    <h2>1. 選擇路線與輸出位置</h2>
+    <div class="row">
+      <div class="field" style="max-width:210px;">
+        <label>路線編號（例如 43M、249M、1A、87K）</label>
+        <input id="routeInput" type="text" list="routeList" placeholder="輸入路線編號..." value="43M">
+        <datalist id="routeList"></datalist>
+      </div>
+      <div class="field" style="max-width:210px;">
+        <label>地圖名稱（HOF [name]）</label>
+        <input id="mapName" type="text" value="ProjectTsingYi">
+      </div>
+      <div class="field">
+        <label>輸出根目錄</label>
+        <input id="outputDir" type="text" value="">
+      </div>
+      <button id="inspectBtn" onclick="inspectRoute()">查詢路線資料</button>
+    </div>
+  </div>
+
+  <div id="inspectSection" style="display:none;">
+    <div class="grid3">
+      <div class="card">
+        <h2>電牌（presbc） <span id="presbcCount" class="badge">0</span></h2>
+        <div id="presbcList" class="sign-list"></div>
+      </div>
+
+      <div class="card">
+        <h2>政府開放數據 / DDU 收費 <span id="govBadge" class="badge">KMB / TD</span></h2>
+        <div id="govSummary"></div>
+      </div>
+
+      <div class="card">
+        <h2>報站資料來源（CF / GPS） <span id="srBadge" class="badge">Auto</span></h2>
+        <div class="field" style="margin-bottom:10px;">
+          <label>資料來源選擇</label>
+          <select id="srSource">
+            <option value="auto">自動優先（本機資料夾 → stopreporter2003 → 政府數據）</option>
+            <option value="local">指定本機路線資料夾</option>
+            <option value="drive">從 stopreporter2003 (Google Drive) 下載</option>
+            <option value="gov_only">僅用香港政府開放數據生成</option>
+          </select>
+        </div>
+        <div class="field" style="margin-bottom:10px;">
+          <label>本機路線資料夾（如有）</label>
+          <input id="localFolder" type="text" placeholder="留空自動偵測">
+        </div>
+        <div class="field">
+          <label>stopreporter2003 下載包</label>
+          <select id="drivePack"></select>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. 選擇要生成的項目</h2>
+      <div class="checks" style="margin-bottom:14px;">
+        <label><input type="checkbox" id="mode6WGPS" checked> 6字 GPS HOF + Mon</label>
+        <label><input type="checkbox" id="mode8WGPS" checked> 8字 GPS HOF + Mon</label>
+        <label><input type="checkbox" id="mode6WCF" checked> 6字 CF 卡 HOF（僅限舊版資料，自動配對）</label>
+        <label><input type="checkbox" id="optPresbc" checked> 下載全部已選電牌 + [addterminus]</label>
+        <label><input type="checkbox" id="optMon" checked> 生成 Mon 6字/8字 LED BMP</label>
+        <label><input type="checkbox" id="optSound" checked> 合併報站 Sound (48kHz WAV)</label>
+        <label><input type="checkbox" id="optDpip" checked> 生成全套 DPIP V2.1 貼圖 (7 個資料夾)</label>
+        <label><input type="checkbox" id="optDduZh" checked> 生成 DDU 中文目的地 (Light/Dark BMP)</label>
+        <label><input type="checkbox" id="optHof" checked> 生成 HOF 檔案 (含政府 DDU 分段收費)</label>
+      </div>
+      <button id="buildBtn" class="build-btn" onclick="runBuild()">一鍵生成全部素材</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>執行日誌與結果</h2>
+    <pre id="log">請輸入路線編號並按「查詢路線資料」...</pre>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+function setStatus(txt, cls = '') {
+  const b = $('statusBadge');
+  b.textContent = txt;
+  b.className = 'badge ' + cls;
+}
+
+async function loadInitialRoutes() {
+  try {
+    setStatus('載入路線清單...');
+    const res = await fetch('/api/routes');
+    const data = await res.json();
+    $('outputDir').value = data.default_output_dir || '';
+    const dl = $('routeList');
+    dl.innerHTML = '';
+    (data.routes || []).forEach(r => {
+      const opt = document.createElement('option');
+      opt.value = r;
+      dl.appendChild(opt);
+    });
+    setStatus(`已載入 ${data.routes.length} 條路線`, 'ok');
+  } catch (e) {
+    setStatus('載入失敗', 'warn');
+    $('log').textContent = '初始化錯誤: ' + e;
+  }
+}
+
+async function inspectRoute() {
+  const route = $('routeInput').value.trim().toUpperCase();
+  if (!route) return;
+  $('inspectBtn').disabled = true;
+  setStatus(`查詢 ${route} 中...`);
+  $('log').textContent = `正在從 presbc、香港政府開放數據 (KMB + TD XML)、stopreporter2003 及本機資料夾查詢路線 ${route}...`;
+
+  try {
+    const res = await fetch(`/api/route/${encodeURIComponent(route)}/inspect`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || '查詢失敗');
+
+    $('inspectSection').style.display = 'block';
+
+    // Presbc signs
+    const signs = data.presbc_signs || [];
+    $('presbcCount').textContent = `${signs.length} 個電牌`;
+    $('presbcCount').className = 'badge ' + (signs.length ? 'ok' : 'warn');
+    $('presbcList').innerHTML = signs.length
+      ? signs.map(s => `
+          <label class="sign-item">
+            <input type="checkbox" class="sign-chk" value="${s.code}" checked>
+            <span class="sign-code">${s.code}</span>
+            <span>${s.dest_zh || ''} <span class="muted">${s.dest_en || ''}</span></span>
+          </label>`).join('')
+      : '<div class="muted">presbc 暫無此路線電牌（將自動產生預設 [addterminus]）</div>';
+
+    // Gov data
+    const g = data.gov_data || {};
+    const out = g.outbound || {};
+    const inn = g.inbound || {};
+    $('govBadge').textContent = g.company || 'HK Gov';
+    $('govBadge').className = 'badge ok';
+    const renderSecs = secs => (secs || []).map((s, i) => `<span class="fare-pill">第${i+1}段 (站${s.start_seq}): $${s.fare.toFixed(1)}</span>`).join('');
+    $('govSummary').innerHTML = `
+      <div class="kv"><b>去程目的地：</b>${out.dest_tc || '-'} <span class="muted">(${out.dest_en || '-'})</span></div>
+      <div class="kv"><b>去程站數：</b>${(out.stops || []).length} 站</div>
+      <div class="fares">${renderSecs(out.sections)}</div>
+      <hr style="border:0;border-top:1px solid var(--border);margin:10px 0;">
+      <div class="kv"><b>回程目的地：</b>${inn.dest_tc || '-'} <span class="muted">(${inn.dest_en || '-'})</span></div>
+      <div class="kv"><b>回程站數：</b>${(inn.stops || []).length} 站</div>
+      <div class="fares">${renderSecs(inn.sections)}</div>
+    `;
+
+    // Local & stopreporter2003 (separated by GPS 新版 vs CF 舊版)
+    const locals = data.local_folders || [];
+    const localGps = locals.find(x => x.pack_type === 'GPS');
+    const localCf = locals.find(x => x.pack_type === 'CF');
+    $('localFolder').value = (localGps || locals[0] || {}).path || '';
+    const packs = data.stopreporter_packs || [];
+    const sel = $('drivePack');
+    sel.innerHTML = packs.length
+      ? packs.map(p => `<option value="${p.drive_id}">[${p.pack_type === 'CF' ? 'CF 舊版' : 'GPS 新版'} | ${p.category}] ${p.label} — ${p.description}</option>`).join('')
+      : '<option value="">（網站暫無找到對應下載包）</option>';
+
+    const localTags = [localGps ? '本機GPS' : '', localCf ? '本機CF舊版' : ''].filter(Boolean).join('+');
+    $('srBadge').textContent = localTags || (packs.length ? `找到 ${packs.length} 個網盤包` : '使用政府數據');
+    $('srBadge').className = 'badge ' + (locals.length || packs.length ? 'ok' : 'warn');
+
+    $('log').textContent = JSON.stringify({
+      route: data.route,
+      presbc_signs: signs.length,
+      local_folders: locals,
+      stopreporter2003_packs: packs.length,
+      gov_outbound_fare: out.full_fare,
+      gov_inbound_fare: inn.full_fare,
+    }, null, 2);
+    setStatus(`${route} 查詢完成`, 'ok');
+  } catch (e) {
+    setStatus('查詢失敗', 'warn');
+    $('log').textContent = '錯誤: ' + e;
+  } finally {
+    $('inspectBtn').disabled = false;
+  }
+}
+
+async function runBuild() {
+  const route = $('routeInput').value.trim().toUpperCase();
+  const modes = [];
+  if ($('mode6WGPS').checked) modes.push('6WGPS');
+  if ($('mode8WGPS').checked) modes.push('8WGPS');
+  if ($('mode6WCF').checked) modes.push('6WCF');
+
+  const selectedCodes = Array.from(document.querySelectorAll('.sign-chk:checked')).map(el => el.value);
+
+  const payload = {
+    route,
+    map_name: $('mapName').value.trim() || 'ProjectHK',
+    output_dir: $('outputDir').value.trim(),
+    modes,
+    download_presbc: $('optPresbc').checked,
+    selected_sign_codes: selectedCodes.length ? selectedCodes : null,
+    stopreporter_source: $('srSource').value,
+    local_route_folder: $('localFolder').value.trim() || null,
+    drive_file_id: $('drivePack').value || null,
+    generate_mon: $('optMon').checked,
+    generate_sound: $('optSound').checked,
+    generate_dpip: $('optDpip').checked,
+    generate_ddu_zh: $('optDduZh').checked,
+    generate_hof: $('optHof').checked,
+  };
+
+  $('buildBtn').disabled = true;
+  setStatus(`正在生成 ${route}...`);
+  $('log').textContent = `開始生成路線 ${route} 的全部素材（下載電牌、合併音訊、繪製 Mon / DPIP 2.1 / DDU BMP 及 HOF），請稍候...`;
+
+  try {
+    const res = await fetch('/api/build', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || '生成失敗');
+    $('log').textContent = JSON.stringify(data, null, 2);
+    setStatus(`${route} 生成完成！`, 'ok');
+  } catch (e) {
+    setStatus('生成失敗', 'warn');
+    $('log').textContent = '生成錯誤: ' + e;
+  } finally {
+    $('buildBtn').disabled = false;
+  }
+}
+
+loadInitialRoutes();
+</script>
+</body>
+</html>

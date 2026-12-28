@@ -1,0 +1,1514 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OMSI 2 報站機・DDU 模擬器 & 電牌檢查器 (GPShoilun.osc + ddu_pos.osc)</title>
+<style>
+:root {
+  --bg: #0a0f1c;
+  --panel: #121a2e;
+  --panel2: #19243d;
+  --border: #2a3a5e;
+  --primary: #3b82f6;
+  --ok: #10b981;
+  --warn: #f59e0b;
+  --err: #ef4444;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --led-bg: #060606;
+  --led-amber: #ff9d00;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: "Microsoft JhengHei", "Segoe UI", system-ui, sans-serif;
+  background: var(--bg); color: var(--text); line-height: 1.5; padding: 16px;
+}
+.wrap { max-width: 1460px; margin: 0 auto; }
+header {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+  gap: 10px; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--border);
+}
+header h1 { font-size: 1.32rem; }
+header h1 span { color: #f87171; }
+.pill {
+  font-size: 0.76rem; padding: 3px 10px; border-radius: 999px;
+  background: var(--panel2); border: 1px solid var(--border); color: var(--muted);
+}
+.pill.ok { color: #34d399; border-color: #065f46; background: #064e3b55; }
+.pill.warn { color: #fbbf24; border-color: #92400e; background: #78350f55; }
+.pill.err { color: #f87171; border-color: #991b1b; background: #7f1d1d55; }
+
+.card {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 12px; padding: 14px 16px; margin-bottom: 14px;
+}
+.card h2 { font-size: 0.96rem; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.grid-main { display: grid; grid-template-columns: 1.4fr 1.05fr; gap: 14px; }
+@media (max-width: 1080px) { .grid-main { grid-template-columns: 1fr; } }
+
+button, .btn-file {
+  background: var(--primary); color: #fff; border: none; border-radius: 8px;
+  padding: 8px 14px; font-size: 0.86rem; font-weight: 600; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; transition: opacity .15s;
+}
+button:hover, .btn-file:hover { opacity: .88; }
+button:disabled { opacity: .4; cursor: not-allowed; }
+button.sec { background: var(--panel2); border: 1px solid var(--border); color: var(--text); }
+button.ok { background: var(--ok); }
+button.warn { background: #d97706; }
+button.err { background: #dc2626; }
+.btn-file input { display: none; }
+select, input[type=text] {
+  background: #0b1222; border: 1px solid var(--border); color: var(--text);
+  padding: 7px 10px; border-radius: 8px; font-size: 0.86rem;
+}
+
+/* Single Authentic LED Stop Reporter Viewport (GPShoilun.osc) */
+.led-housing {
+  background: #141414; border: 4px solid #2d333b; border-radius: 12px;
+  padding: 14px; box-shadow: inset 0 0 24px #000;
+}
+.led-meta {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 0.78rem; color: #9ca3af; margin-bottom: 8px;
+}
+.led-screen {
+  background: var(--led-bg); border: 2px solid #222; border-radius: 6px;
+  overflow: hidden; position: relative;
+  display: flex; align-items: center; justify-content: center;
+}
+.led-bmp-wrap {
+  width: 100%; max-width: 780px; aspect-ratio: 6 / 1;
+  overflow: hidden; position: relative; background: #000;
+  display: flex; align-items: center; justify-content: center;
+}
+.led-bmp-wrap.w8 { aspect-ratio: 8 / 1; }
+.led-slot {
+  position: absolute; inset: 0; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  will-change: transform;
+}
+.led-slot img {
+  width: 100%; height: 200%; object-fit: fill;
+  position: absolute; bottom: 0; left: 0; image-rendering: pixelated;
+}
+.led-text-overlay {
+  width: 100%; height: 100%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-family: "Consolas", "Courier New", monospace;
+  font-weight: 700; color: var(--led-amber);
+  text-shadow: 0 0 10px rgba(255,157,0,.7);
+  letter-spacing: 2px; text-align: center; padding: 6px 12px; line-height: 1.25;
+}
+.led-text-overlay.chi { font-family: "Microsoft JhengHei", sans-serif; font-size: 2rem; letter-spacing: 6px; }
+.led-text-overlay.eng { font-size: 1.55rem; }
+.led-text-overlay.eng2 { font-size: 1.15rem; }
+
+/* Phase progress bar */
+.phase-bar {
+  display: flex; height: 6px; border-radius: 3px; overflow: hidden;
+  background: #1f2937; margin-top: 8px;
+}
+.phase-bar .seg { height: 100%; transition: width .1s linear; }
+.phase-bar .chi1 { background: #f59e0b; }
+.phase-bar .eng  { background: #3b82f6; }
+.phase-bar .chi2 { background: #10b981; }
+
+/* DPIP V2.1 LCD Preview */
+.dpip-bar {
+  margin-top: 10px; background: #e1e6ed; color: #111827; border-radius: 8px;
+  padding: 8px 12px; border: 2px solid #475569; display: none;
+}
+.dpip-bar.active { display: block; }
+.dpip-8w-box {
+  background: #e1e6ed; border: 1px solid #94a3b8; border-radius: 4px;
+  min-height: 76px; display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+.dpip-8w-box img { width: 100%; height: auto; display: block; }
+.dpip-8w-eng {
+  font-family: "Microsoft JhengHei", sans-serif; font-weight: 700; color: #0f172a;
+  font-size: 1.35rem; text-align: center; padding: 10px; line-height: 1.2;
+}
+.dpip-sub { display: grid; grid-template-columns: 1.6fr 1fr; gap: 8px; margin-top: 8px; }
+.dpip-sub img { width: 100%; height: auto; border-radius: 4px; border: 1px solid #cbd5e1; }
+
+.ctrl-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+.script-state {
+  margin-top: 10px; padding: 8px 10px; background: #080d18; border: 1px solid var(--border);
+  border-radius: 8px; font-family: "Consolas", monospace; font-size: 0.76rem; color: #93c5fd;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 4px 10px;
+}
+
+/* Stop List */
+.stop-list {
+  max-height: 260px; overflow-y: auto; border: 1px solid var(--border);
+  border-radius: 8px; background: #0b1120;
+}
+.stop-row {
+  display: grid; grid-template-columns: 32px 145px 1fr 56px 56px;
+  gap: 8px; padding: 6px 10px; font-size: 0.81rem; border-bottom: 1px solid #1e293b;
+  cursor: pointer; align-items: center;
+}
+.stop-row:hover { background: #17233a; }
+.stop-row.active { background: #1d4ed855; border-left: 3px solid #60a5fa; }
+.stop-row .id { font-family: "Consolas", monospace; color: #93c5fd; overflow: hidden; text-overflow: ellipsis; }
+.tag-auto { color: #34d399; font-size: 0.72rem; }
+.tag-fare { color: #fde047; font-size: 0.72rem; font-weight: 700; }
+
+/* KMB Octopus DDU Bezel (ddu_pos.osc + bcpddu.txt) */
+.ddu-box {
+  background: linear-gradient(145deg, #252a34, #14171f);
+  border: 3px solid #3f4756; border-radius: 16px; padding: 14px;
+}
+.ddu-top-label {
+  background: #eab308; color: #111; font-size: 0.72rem; font-weight: 700;
+  padding: 3px 8px; border-radius: 4px; margin-bottom: 10px; text-align: center;
+}
+.ddu-screen {
+  border: 3px solid #111; border-radius: 8px; padding: 10px 12px;
+  min-height: 175px; display: flex; flex-direction: column; justify-content: space-between;
+  transition: background .2s, color .2s;
+}
+.ddu-screen.light { background: #dad9ff; color: #2a2a2a; }
+.ddu-screen.dark  { background: #03052a; color: #ff0078; }
+.ddu-head { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; }
+.ddu-rt { font-size: 1.75rem; letter-spacing: 1px; }
+.ddu-price { font-size: 1.65rem; font-weight: 700; font-family: "Consolas", monospace; }
+.ddu-dest-row {
+  display: flex; align-items: center; gap: 8px; margin: 6px 0; min-height: 44px;
+}
+.ddu-to-prefix { font-size: 1.15rem; font-weight: 700; white-space: nowrap; }
+.ddu-dest-row img { width: 280px; max-width: 100%; height: 44px; object-fit: contain; }
+.ddu-dest-en { font-size: 1.15rem; font-weight: 700; }
+.ddu-dir-item {
+  display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 6px;
+  border: 2px solid transparent; cursor: pointer;
+}
+.ddu-dir-item.sel { border-color: #1d4ed8; background: rgba(59,130,246,.18); }
+.ddu-dir-item img { height: 36px; max-width: 240px; object-fit: contain; }
+.ddu-rt-item { padding: 3px 8px; border-radius: 4px; font-family: "Consolas", monospace; font-weight: 700; }
+.ddu-rt-item.sel { background: #1d4ed8; color: #fff; }
+.ddu-foot {
+  display: flex; justify-content: space-between; align-items: flex-end;
+  border-top: 1px solid currentColor; padding-top: 6px; font-family: "Consolas", monospace; font-size: 0.8rem;
+}
+.ddu-tap-banner {
+  background: rgba(16,185,129,.22); border: 1px solid #10b981; border-radius: 6px;
+  padding: 4px 8px; font-size: 0.82rem; font-weight: 700; display: none;
+  justify-content: space-between; align-items: center;
+}
+.ddu-keys {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px;
+}
+.ddu-keys button {
+  background: #2b3242; border: 1px solid #4b5563; color: #f8fafc;
+  padding: 7px 4px; font-size: 0.78rem; justify-content: center;
+}
+.ddu-keys button.green { background: #15803d; border-color: #22c55e; }
+.ddu-keys button.blue  { background: #1d4ed8; border-color: #60a5fa; }
+.t9-pad {
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 6px;
+}
+.t9-pad button {
+  background: #1e293b; border: 1px solid #334155; color: #e2e8f0;
+  padding: 5px 2px; font-size: 0.72rem; justify-content: center;
+}
+.bcp-strip {
+  margin-top: 10px; background: #0c1220; border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px; display: flex; flex-wrap: wrap;
+  justify-content: space-between; align-items: center; gap: 8px;
+}
+.bcp-lcd {
+  background: #022c22; color: #34d399; border: 2px solid #065f46;
+  border-radius: 6px; padding: 6px 12px; font-family: "Consolas", monospace;
+  min-width: 185px; text-align: right;
+}
+.bcp-lcd .big { font-size: 1.32rem; font-weight: 700; }
+.bcp-lcd .half { font-size: 0.86rem; color: #6ee7b7; }
+.bcp-lcd .sub { font-size: 0.72rem; color: #a7f3d0; }
+
+.chk-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; margin-top: 8px; }
+.chk-table th, .chk-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #1e293b; }
+.chk-table th { color: var(--muted); font-weight: 600; }
+.chk-thumb { max-height: 28px; max-width: 160px; background: #000; border-radius: 3px; vertical-align: middle; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1><span>OMSI 2</span> 報站機・DDU 模擬器 & 電牌檢查器</h1>
+      <div style="font-size:.82rem;color:var(--muted);">1:1 還原 `GPShoilun.osc`（粵語 Engsec → 英語 Pthsec → 普通話 Pthsec+1 單屏循環）與 `ddu_pos.osc`（方向選擇 Light 雙圖、主畫面 Light/Dark 覆蓋、BCP 全價/半價）</div>
+    </div>
+    <div class="row">
+      <span id="modeBadge" class="pill">未載入 HOF</span>
+      <span id="assetBadge" class="pill">未載入素材資料夾</span>
+    </div>
+  </header>
+
+  <div class="card">
+    <div class="row">
+      <label class="btn-file">
+        📄 載入 .HOF 檔
+        <input type="file" id="hofInput" accept=".hof,.txt">
+      </label>
+      <label class="btn-file" style="background:#0d9488;">
+        📁 載入素材資料夾（自動掃描 6mon / mon / sound / DPIP / DDU / 電牌）
+        <input type="file" id="folderInput" webkitdirectory directory multiple>
+      </label>
+      <select id="modeSelect" onchange="onModeChange()">
+        <option value="6WGPS">GPS 6字 (672×224)</option>
+        <option value="8WGPS">GPS 8字 / DPIP 2.1 (896×224)</option>
+        <option value="6WCF">CF 卡版 (6字 舊版)</option>
+      </select>
+      <select id="routeSelect" onchange="onRouteSelect()" style="min-width:170px;">
+        <option value="">-- 請先載入 HOF --</option>
+      </select>
+      <select id="dirSelect" onchange="onDirSelect()">
+        <option value="0">去程 (Trip 1 / Y)</option>
+        <option value="1">回程 (Trip 2 / Z)</option>
+      </select>
+      <label style="font-size:.82rem;display:flex;align-items:center;gap:5px;margin-left:auto;">
+        <input type="checkbox" id="chkAuto" checked> `_` 自動跳項
+      </label>
+      <label style="font-size:.82rem;display:flex;align-items:center;gap:5px;">
+        <input type="checkbox" id="chkDduZh" checked onchange="renderDDU()"> DDU_dest_zh
+      </label>
+      <label style="font-size:.82rem;display:flex;align-items:center;gap:5px;">
+        音量 <input type="range" id="volSlider" min="0" max="1" step="0.05" value="0.9" style="width:70px;">
+      </label>
+    </div>
+  </div>
+
+  <div class="grid-main">
+    <!-- Left: StopReporter Single Authentic Screen + DPIP V2.1 + Controls -->
+    <div>
+      <div class="card">
+        <h2>報站顯示屏（`GPShoilun.osc` 單屏循環） <span id="stopCounterPill" class="pill">0 / 0</span></h2>
+        <div class="led-housing">
+          <div class="led-meta">
+            <span id="ledModeLabel">KAILUN GPS 6-WORD</span>
+            <span id="ledPhaseLabel">待機中</span>
+          </div>
+          <div class="led-screen">
+            <div id="ledBmpWrap" class="led-bmp-wrap">
+              <div id="ledSlotPrev" class="led-slot" style="display:none;"></div>
+              <div id="ledSlotCurr" class="led-slot">
+                <div class="led-text-overlay chi">請載入 HOF 與素材資料夾</div>
+              </div>
+            </div>
+          </div>
+          <div class="phase-bar" title="黃=粵語(0..Engsec) / 藍=英語(Engsec..EngEndsec) / 綠=普通話(EngEndsec..Sumsec)">
+            <div id="pbChi1" class="seg chi1" style="width:0%"></div>
+            <div id="pbEng"  class="seg eng"  style="width:0%"></div>
+            <div id="pbChi2" class="seg chi2" style="width:0%"></div>
+          </div>
+
+          <div id="dpipBar" class="dpip-bar">
+            <div style="font-size:.74rem;color:#475569;margin-bottom:4px;font-weight:700;">DPIP V2.1 螢幕預覽（`8_words_chi` 同步中英切換 / `3_stop_mon` / `LONG_5_stop`）</div>
+            <div class="dpip-8w-box">
+              <img id="dpip8Img" alt="" style="display:none;">
+              <div id="dpip8Eng" class="dpip-8w-eng" style="display:none;"></div>
+            </div>
+            <div class="dpip-sub">
+              <img id="dpip3Img" alt="" style="display:none;">
+              <img id="dpip5Img" alt="" style="display:none;">
+            </div>
+          </div>
+        </div>
+
+        <div class="ctrl-bar">
+          <button class="sec" onclick="prevStop()">▲ 上一站</button>
+          <button class="ok" onclick="manualNextStop()">▼ 下一站 / 咪掣 (Space)</button>
+          <button onclick="triggerCurrentStop(false)">▶ 重播目前站點 (R)</button>
+          <button class="warn" onclick="playHandrail()">✋ 扶手廣播</button>
+          <button class="err" onclick="stopPlayback()">■ 停止 / ENT</button>
+          <span id="audioStatus" class="pill" style="margin-left:auto;">無音訊</span>
+        </div>
+
+        <div class="script-state" id="scriptState">
+          <div>nowhoilun_busstop: -</div>
+          <div>Engsec / Pthsec: 0 / 0</div>
+          <div>EngEnd / Sumsec: 0 / 0</div>
+          <div>timer / phase: 0.0s (-)</div>
+          <div>hoilun_autoplay: 0</div>
+          <div>DPIP_stop_name: -</div>
+          <div>DPIP_busstop: 0</div>
+          <div>sound: -</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>路線站點清單（`[infosystem_busstop_list]`）</h2>
+        <div id="stopList" class="stop-list"></div>
+      </div>
+    </div>
+
+    <!-- Right: Octopus DDU + BCP (ddu_pos.osc) + 電牌 Checker -->
+    <div>
+      <div class="card">
+        <h2>八達通車長顯示器（DDU）& 收費器（BCP） <span id="dduModePill" class="pill">主收費畫面</span></h2>
+        <div class="ddu-box">
+          <div class="ddu-top-label">KMB OCTOPUS DDU — 依 ddu_pos.osc（路線輸入 / 方向選擇 Light 雙圖 / 主畫面 Light&Dark）</div>
+          <div id="dduScreen" class="ddu-screen light">
+            <!-- Dynamic DDU Screen Body -->
+            <div id="dduMainView">
+              <div class="ddu-head">
+                <div id="dduRoute" class="ddu-rt">---</div>
+                <div id="dduPrice" class="ddu-price">$0.0</div>
+              </div>
+              <div class="ddu-dest-row">
+                <span id="dduToPrefix" class="ddu-to-prefix">往</span>
+                <img id="dduDestImg" alt="" style="display:none;">
+                <div id="dduDestEn" class="ddu-dest-en">NO ROUTE</div>
+              </div>
+              <div id="dduTapBanner" class="ddu-tap-banner">
+                <span id="dduTapLabel">成人</span>
+                <span id="dduTapAmt">-$0.0</span>
+              </div>
+              <div class="ddu-foot">
+                <span id="dduTripState">起程</span>
+                <span id="dduClock">--:--:--</span>
+                <span id="dduSectionTxt">分段: 1/1</span>
+              </div>
+            </div>
+
+            <!-- Direction Choosing View (ddu_dirchoosing = 1: BOTH rows use Light/*.bmp!) -->
+            <div id="dduDirView" style="display:none;">
+              <div style="font-weight:700;font-size:.85rem;margin-bottom:6px;">選擇方向 (方向鍵 ▲/▼ + 確認 ENT) — 兩行均用 Light/*.bmp</div>
+              <div id="dduDirRow0" class="ddu-dir-item sel" onclick="dduDirCursor=0;renderDDU();">
+                <b>去程 0:</b>
+                <img id="dduDirImg0" alt="" style="display:none;">
+                <span id="dduDirEn0">-</span>
+              </div>
+              <div id="dduDirRow1" class="ddu-dir-item" onclick="dduDirCursor=1;renderDDU();">
+                <b>回程 1:</b>
+                <img id="dduDirImg1" alt="" style="display:none;">
+                <span id="dduDirEn1">-</span>
+              </div>
+            </div>
+
+            <!-- Route Choosing View (ddu_routechoosing = 1: T9 + neighbor list) -->
+            <div id="dduRtView" style="display:none;">
+              <div style="font-weight:700;font-size:.85rem;margin-bottom:4px;">輸入路線: <span id="dduRtInput" style="color:#1d4ed8;font-family:Consolas,monospace;">_</span></div>
+              <div id="dduRtList"></div>
+            </div>
+          </div>
+
+          <div class="ddu-keys">
+            <button onclick="dduKeyRoute()">路線</button>
+            <button class="blue" onclick="dduKeyDir()">方向</button>
+            <button onclick="dduKeyUp()">▲ (分段+)</button>
+            <button onclick="dduKeyDown()">▼ (分段-)</button>
+            <button class="green" onclick="dduKeyEnt()">確認 ENT</button>
+            <button onclick="dduKeyStart()">起程</button>
+            <button onclick="dduKeyTerm()">終點(轉向)</button>
+            <button onclick="dduKeyCancel()">取消</button>
+          </div>
+          <div class="t9-pad" id="dduT9Pad" style="display:none;">
+            <button onclick="dduT9(1)">1</button>
+            <button onclick="dduT9(2)">2 ABC</button>
+            <button onclick="dduT9(3)">3 DEF</button>
+            <button onclick="dduT9(4)">4 GHI</button>
+            <button onclick="dduT9(5)">5 JKL</button>
+            <button onclick="dduT9(6)">6 MNO</button>
+            <button onclick="dduT9(7)">7 PQRS</button>
+            <button onclick="dduT9(8)">8 TUV</button>
+            <button onclick="dduT9(9)">9 WXYZ</button>
+            <button onclick="dduT9(0)">0</button>
+          </div>
+
+          <div class="bcp-strip">
+            <div class="bcp-lcd">
+              <div id="bcpFare" class="big">$0.0</div>
+              <div id="bcpHalfFare" class="half">半價 $0.0</div>
+              <div id="bcpMsg" class="sub">請拍八達通 TAP CARD</div>
+            </div>
+            <div class="row" style="gap:6px;">
+              <button class="sec" style="padding:6px 10px;font-size:.76rem;" onclick="tapOctopus('adult')">成人</button>
+              <button class="sec" style="padding:6px 10px;font-size:.76rem;" onclick="tapOctopus('child')">小童半價</button>
+              <button class="sec" style="padding:6px 10px;font-size:.76rem;" onclick="tapOctopus('joyyou')">樂悠/長者</button>
+              <button class="sec" style="padding:6px 10px;font-size:.76rem;" onclick="tapOctopus('mp')">九巴月票</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 電牌 Folder Completeness Checker -->
+      <div class="card">
+        <h2>
+          電牌檔案檢查（`[addterminus]`）
+          <span id="dispSummaryPill" class="pill">0 / 0</span>
+          <label style="font-size:.78rem;margin-left:auto;font-weight:400;display:flex;align-items:center;gap:4px;">
+            <input type="checkbox" id="chkOnlyMissing" onchange="renderDisplayChecker()"> 只顯示缺少檔案
+          </label>
+        </h2>
+        <div style="max-height:280px;overflow-y:auto;">
+          <table class="chk-table">
+            <thead>
+              <tr><th>代碼</th><th>目的地</th><th>HOF 路徑</th><th>狀態</th><th>預覽</th></tr>
+            </thead>
+            <tbody id="dispCheckBody">
+              <tr><td colspan="5" style="color:var(--muted);">請載入 HOF 及素材資料夾以檢查電牌是否齊全。</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<audio id="audioEl" style="display:none;"></audio>
+
+<script>
+const $ = id => document.getElementById(id);
+let hofData = null;
+const assetIndex = {
+  allByRel: new Map(),
+  allByBase: new Map(),
+  mon6: new Map(),
+  mon8: new Map(),
+  monAny: new Map(),
+  soundGps: new Map(),
+  soundCf: new Map(),
+  soundAny: new Map(),
+  dpip8: new Map(),
+  dpip3: new Map(),
+  dpip5: new Map(),
+  dduLight: new Map(),
+  dduDark: new Map(),
+  objectUrls: new Map(),
+};
+
+// GPShoilun.osc runtime state
+let groupedRoutes = [];
+let curGroupIdx = -1;
+let curDir = 0;            // 0=outbound, 1=return
+let hoilunBusstop = 1;     // current stop index in [infosystem_busstop_list]
+let dpipBusstop = 0;       // DPIP_busstop (0=no_data, 1=welcome, 2=02.png...)
+let nowIdent = '';
+let hoilunAutoplay = 0;    // 1 if nowIdent starts with '_'
+let hoilunTerminus = 0;    // 1 if nowIdent starts with '#'
+let hoilunNeedscroll = 0;  // 0, 1 (! or _!), 2 (!! or _!!)
+let hoilunEngScroll = 0;   // 1 if nowIdent ends with '!'
+let engSec = 5;
+let pthSec = 5;
+let engEndSec = 10;
+let sumSec = 16;
+let stopTimer = 0;
+let tickInterval = null;
+let isRunning = false;
+let lastTickMs = 0;
+let stopHadAudio = false;
+let postAudioChi = false;
+let postAudioTimer = 0;
+
+// 16-row LED upward scroll state (1.0s matching GPShoilun.osc stopreporter_realtrans1/2)
+const SCROLL_DUR = 1.0;
+let currFrameKey = '';
+let currFrameDesc = null;
+let scrollStartMs = 0;
+let isScrolling = false;
+
+function renderSlotContent(slotEl, desc) {
+  if (!desc) {
+    slotEl.innerHTML = '';
+    return;
+  }
+  if (desc.type === 'bmp') {
+    slotEl.innerHTML = `<img src="${desc.url}" alt="">`;
+  } else {
+    slotEl.innerHTML = `<div class="${desc.className}">${desc.html}</div>`;
+  }
+}
+
+function transitionLedFrame(frameKey, desc, animate = true) {
+  const prevEl = $('ledSlotPrev');
+  const currEl = $('ledSlotCurr');
+  if (frameKey !== currFrameKey) {
+    if (animate && currFrameDesc) {
+      renderSlotContent(prevEl, currFrameDesc);
+      prevEl.style.display = 'flex';
+      prevEl.style.transform = 'translateY(0%)';
+    } else {
+      prevEl.style.display = 'none';
+    }
+    renderSlotContent(currEl, desc);
+    currFrameKey = frameKey;
+    currFrameDesc = desc;
+    if (animate) {
+      scrollStartMs = performance.now();
+      isScrolling = true;
+      currEl.style.transform = 'translateY(100%)';
+    } else {
+      isScrolling = false;
+      prevEl.style.display = 'none';
+      currEl.style.transform = 'translateY(0%)';
+    }
+  }
+  updateScrollPosition();
+}
+
+function updateScrollPosition() {
+  const prevEl = $('ledSlotPrev');
+  const currEl = $('ledSlotCurr');
+  if (!isScrolling) {
+    prevEl.style.display = 'none';
+    currEl.style.transform = 'translateY(0%)';
+    return;
+  }
+  const elapsed = (performance.now() - scrollStartMs) / 1000;
+  const p = Math.min(1, Math.max(0, elapsed / SCROLL_DUR));
+  // Quantize to 16 LED dot-matrix rows (authentic Kailun 16px upward scroll)
+  const q = Math.floor(p * 16) / 16;
+  prevEl.style.transform = `translateY(${-q * 100}%)`;
+  currEl.style.transform = `translateY(${(1 - q) * 100}%)`;
+  if (p >= 1) {
+    isScrolling = false;
+    prevEl.style.display = 'none';
+    currEl.style.transform = 'translateY(0%)';
+  }
+}
+
+// ddu_pos.osc runtime state
+let dduMode = 'main';      // 'main' | 'dir' | 'route'
+let dduDirCursor = 0;
+let dduRtCursor = 0;
+let dduRtInput = '';
+let dduT9LastKey = -1;
+let dduT9Cycle = 0;
+let dduT9Timer = 0;
+let dduTripStarted = 1;    // 1=起程, 2=終點
+let dduNowSection = 1;
+let dduBusstopIdx = 0;
+let dduTotalSecOut = 1;
+let dduTotalSecRet = 1;
+let dduDestOutEn = '';
+let dduDestRetEn = '';
+let dduPriceOut = '$0.0';
+let dduPriceRet = '$0.0';
+let dduTapTimer = null;
+
+function getFileUrl(file) {
+  if (!file) return '';
+  if (!assetIndex.objectUrls.has(file)) {
+    assetIndex.objectUrls.set(file, URL.createObjectURL(file));
+  }
+  return assetIndex.objectUrls.get(file);
+}
+
+// ===================== HOF Parser =====================
+async function readHofText(file) {
+  const buf = await file.arrayBuffer();
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buf);
+  } catch {
+    return new TextDecoder('big5', { fatal: false }).decode(buf);
+  }
+}
+
+function parseHof(text) {
+  const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+  const data = { name: '', stringcount_terminus: 6, stringcount_busstop: 4, termini: [], busstops: new Map(), trips: [] };
+  let i = 0;
+  while (i < lines.length) {
+    const tag = lines[i].trim();
+    if (tag === '[name]' && i + 1 < lines.length) { data.name = lines[i + 1].trim(); i += 2; }
+    else if (tag === 'stringcount_terminus' && i + 1 < lines.length) { data.stringcount_terminus = parseInt(lines[i + 1].trim(), 10) || 6; i += 2; }
+    else if (tag === 'stringcount_busstop' && i + 1 < lines.length) { data.stringcount_busstop = parseInt(lines[i + 1].trim(), 10) || 4; i += 2; }
+    else if (tag === '[addterminus]' || tag === '[addterminus_allexit]') {
+      const code = (lines[i + 1] || '').trim();
+      const ident = (lines[i + 2] || '').trim();
+      const strings = [];
+      for (let k = 0; k < Math.max(data.stringcount_terminus, 7); k++) {
+        const v = lines[i + 3 + k];
+        if (v === undefined || v.trim().startsWith('...') || v.trim().startsWith('[')) break;
+        strings.push(v.trim());
+      }
+      const imgPaths = strings.filter(s => /\.(png|bmp|tga|jpg|jpeg|dds)$/i.test(s) || (s.includes('\\') && s.length > 3));
+      data.termini.push({ code, ident, strings, imgPaths });
+      i += 3 + strings.length;
+    } else if (tag === '[addbusstop]') {
+      const ident = (lines[i + 1] || '').trim();
+      const strings = [];
+      for (let k = 0; k < Math.max(data.stringcount_busstop + 1, 5); k++) {
+        const v = lines[i + 2 + k];
+        if (v === undefined || v.trim().startsWith('...') || v.trim().startsWith('[')) break;
+        strings.push(v.trim());
+      }
+      if (ident) data.busstops.set(ident, { ident, strings });
+      i += 2 + strings.length;
+    } else if (tag === '[infosystem_trip]') {
+      data.trips.push({
+        tripId: (lines[i + 1] || '').trim(),
+        route: (lines[i + 2] || '').trim(),
+        termCode: (lines[i + 3] || '').trim(),
+        lineCode: (lines[i + 4] || '').trim(),
+        stops: [],
+      });
+      i += 5;
+    } else if (tag === '[infosystem_busstop_list]') {
+      const count = parseInt((lines[i + 1] || '0').trim(), 10) || 0;
+      const stops = [];
+      for (let k = 0; k < count; k++) {
+        const s = (lines[i + 2 + k] || '').trim();
+        if (s) stops.push(s);
+      }
+      if (data.trips.length > 0) data.trips[data.trips.length - 1].stops = stops;
+      i += 2 + count;
+    } else i++;
+  }
+  return data;
+}
+
+$('hofInput').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  hofData = parseHof(await readHofText(file));
+
+  const hint = (file.name + ' ' + hofData.name).toUpperCase();
+  if (hint.includes('CF') || hofData.busstops.has('_PleaseHoldTheHandrails_HKBTS_KMB_CF')) {
+    $('modeSelect').value = '6WCF';
+  } else if (hint.includes('8W') || hint.includes('DPIP')) {
+    $('modeSelect').value = '8WGPS';
+  } else {
+    $('modeSelect').value = '6WGPS';
+  }
+
+  $('modeBadge').textContent = `HOF: ${hofData.name || file.name} (${hofData.trips.length} 班次)`;
+  $('modeBadge').className = 'pill ok';
+
+  groupedRoutes = [];
+  const byRoute = new Map();
+  hofData.trips.forEach((tr, idx) => {
+    const key = (tr.stops[0] || tr.route || `Trip${idx}`).trim();
+    if (!byRoute.has(key)) {
+      const grp = { route: key, outTripIdx: idx, retTripIdx: -1 };
+      byRoute.set(key, grp);
+      groupedRoutes.push(grp);
+    } else if (byRoute.get(key).retTripIdx === -1) {
+      byRoute.get(key).retTripIdx = idx;
+    }
+  });
+
+  $('routeSelect').innerHTML = groupedRoutes.map((g, i) => `<option value="${i}">${g.route}</option>`).join('');
+  if (groupedRoutes.length > 0) {
+    curGroupIdx = 0;
+    curDir = 0;
+    loadActiveTrip();
+  }
+  onModeChange();
+  renderDisplayChecker();
+});
+
+$('folderInput').addEventListener('change', e => {
+  const files = Array.from(e.target.files || []);
+  assetIndex.objectUrls.forEach(u => URL.revokeObjectURL(u));
+  Object.values(assetIndex).forEach(m => m.clear());
+
+  for (const f of files) {
+    const rel = (f.webkitRelativePath || f.name).replace(/\\/g, '/');
+    const relLow = rel.toLowerCase();
+    const baseLow = f.name.toLowerCase();
+    assetIndex.allByRel.set(relLow, f);
+    if (!assetIndex.allByBase.has(baseLow)) assetIndex.allByBase.set(baseLow, []);
+    assetIndex.allByBase.get(baseLow).push(f);
+
+    if (/\.(wav|mp3|ogg)$/i.test(baseLow)) {
+      if (relLow.includes('gx7767_hoilun/sound/')) assetIndex.soundCf.set(baseLow, f);
+      else if (relLow.includes('gx7767_gpshoilun/sound/')) assetIndex.soundGps.set(baseLow, f);
+      assetIndex.soundAny.set(baseLow, f);
+    } else if (/\.(bmp|png)$/i.test(baseLow)) {
+      if (relLow.includes('gx7767_ddudestination/light/') || relLow.includes('/light/')) {
+        assetIndex.dduLight.set(baseLow, f);
+      } else if (relLow.includes('gx7767_ddudestination/dark/') || relLow.includes('/dark/')) {
+        assetIndex.dduDark.set(baseLow, f);
+      } else if (relLow.includes('8_words_chi/')) {
+        assetIndex.dpip8.set(baseLow, f);
+      } else if (relLow.includes('3_stop_mon/')) {
+        const seg = relLow.split('3_stop_mon/')[1];
+        if (seg) assetIndex.dpip3.set(seg, f);
+      } else if (relLow.includes('long_5_stop/')) {
+        const seg = relLow.split('long_5_stop/')[1];
+        if (seg) assetIndex.dpip5.set(seg, f);
+      } else if (relLow.includes('gx7767_gpshoilun/mon/') || relLow.includes('mon_8w/') || relLow.includes('outputimage8/')) {
+        assetIndex.mon8.set(baseLow, f);
+      } else if (relLow.includes('/6mon/') || relLow.includes('gx7767_hoilun/mon/') || relLow.includes('mon_6w/') || relLow.includes('outputimage/') || relLow.includes('/mon/')) {
+        assetIndex.mon6.set(baseLow, f);
+      }
+      if (baseLow.endsWith('.bmp')) assetIndex.monAny.set(baseLow, f);
+    }
+  }
+
+  $('assetBadge').textContent = `已索引 ${files.length} 檔 (Mon:${assetIndex.monAny.size} Sound:${assetIndex.soundAny.size} DPIP:${assetIndex.dpip8.size} DDU:${assetIndex.dduLight.size})`;
+  $('assetBadge').className = 'pill ok';
+  renderDisplayChecker();
+  renderFrame();
+  renderDDU();
+});
+
+// ===================== Helpers =====================
+function getTripByDir(groupIdx, dir) {
+  if (!hofData || groupIdx < 0 || !groupedRoutes[groupIdx]) return null;
+  const grp = groupedRoutes[groupIdx];
+  const idx = (dir === 1 && grp.retTripIdx >= 0) ? grp.retTripIdx : grp.outTripIdx;
+  return hofData.trips[idx] || null;
+}
+
+function getActiveTrip() { return getTripByDir(curGroupIdx, curDir); }
+
+function getDpipStopName(trip) {
+  if (!trip || !trip.stops[1]) return '';
+  const raw = trip.stops[1];
+  // Exact GPShoilun.osc line 1699 & ddu_pos.osc line 1044: ONLY strips single leading '!'
+  return raw.startsWith('!') ? raw.slice(1) : raw;
+}
+
+function findBusstop(ident) {
+  if (!hofData || !ident) return null;
+  if (hofData.busstops.has(ident)) return hofData.busstops.get(ident);
+  if (ident.startsWith('#') && hofData.busstops.has(ident.slice(1))) return hofData.busstops.get(ident.slice(1));
+  return null;
+}
+
+function findMonBmp(filename) {
+  const key = filename.toLowerCase();
+  const mode = $('modeSelect').value;
+  const pools = mode === '8WGPS'
+    ? [assetIndex.mon8, assetIndex.mon6, assetIndex.monAny]
+    : [assetIndex.mon6, assetIndex.mon8, assetIndex.monAny];
+  for (const p of pools) if (p.has(key)) return p.get(key);
+  return null;
+}
+
+function findSoundFile(ident) {
+  const mode = $('modeSelect').value;
+  const pools = mode === '6WCF'
+    ? [assetIndex.soundCf, assetIndex.soundAny, assetIndex.soundGps]
+    : [assetIndex.soundGps, assetIndex.soundAny, assetIndex.soundCf];
+  const base = ident.toLowerCase();
+  const stripped = base.replace(/^#/, '');
+  for (const name of [`${base}.wav`, `${base}.mp3`, `${stripped}.wav`, `${stripped}.mp3`]) {
+    for (const p of pools) if (p.has(name)) return p.get(name);
+  }
+  return null;
+}
+
+// ===================== Exact GPShoilun.osc Engine =====================
+function parseCurrentIdentFlags(ident) {
+  nowIdent = ident || '';
+  hoilunAutoplay = nowIdent.startsWith('_') ? 1 : 0;
+  hoilunTerminus = nowIdent.startsWith('#') ? 1 : 0;
+  if (nowIdent.startsWith('!!') || nowIdent.startsWith('_!!')) hoilunNeedscroll = 2;
+  else if (nowIdent.startsWith('!') || nowIdent.startsWith('_!')) hoilunNeedscroll = 1;
+  else hoilunNeedscroll = 0;
+  hoilunEngScroll = nowIdent.endsWith('!') ? 1 : 0;
+
+  const bs = findBusstop(nowIdent);
+  const s1 = (bs && bs.strings[1] ? bs.strings[1] : '05 05').trim();
+  // Exact GPShoilun.osc line 2534-2535: 2 $SetLengthL -> Engsec, 2 $SetLengthR -> Pthsec
+  engSec = Math.max(1, parseInt(s1.slice(0, 2), 10) || 5);
+  pthSec = Math.max(1, parseInt(s1.slice(-2), 10) || engSec);
+  engEndSec = engSec + pthSec;
+  sumSec = engEndSec + pthSec + 1;
+}
+
+function startTickLoop() {
+  if (tickInterval) clearInterval(tickInterval);
+  isRunning = true;
+  lastTickMs = performance.now();
+  tickInterval = setInterval(() => {
+    if (!isRunning) return;
+    const now = performance.now();
+    const dt = Math.min(0.25, Math.max(0, (now - lastTickMs) / 1000));
+    lastTickMs = now;
+
+    if (postAudioChi) {
+      postAudioTimer += dt;
+      renderFrame();
+      return;
+    }
+
+    const audio = $('audioEl');
+    if (stopHadAudio && !audio.paused && !audio.ended && audio.currentTime > 0) {
+      stopTimer = audio.currentTime;
+    } else {
+      stopTimer += dt;
+    }
+
+    if (stopTimer > sumSec) {
+      // Exact GPShoilun.osc line 1916-1922:
+      if (hoilunAutoplay === 1 && $('chkAuto').checked) {
+        // Auto-advance calls hoilunCalculate ONLY (NO DPIP_Calculate!)
+        hoilunCalculate(false);
+        return;
+      } else if (stopHadAudio) {
+        // Recording finished on non-auto stop: display Traditional Chinese station name!
+        postAudioChi = true;
+        postAudioTimer = 0;
+        renderFrame();
+        return;
+      } else {
+        stopTimer = 0;
+      }
+    }
+    renderFrame();
+  }, 50);
+}
+
+function stopPlayback() {
+  isRunning = false;
+  postAudioChi = false;
+  isScrolling = false;
+  if (tickInterval) { clearInterval(tickInterval); tickInterval = null; }
+  const audio = $('audioEl');
+  audio.pause();
+  audio.currentTime = 0;
+  $('ledPhaseLabel').textContent = '已停止';
+  $('audioStatus').textContent = '已停止';
+  $('audioStatus').className = 'pill';
+}
+
+function loadActiveTrip() {
+  stopPlayback();
+  const trip = getActiveTrip();
+  if (!trip) return;
+  hoilunBusstop = 1;
+  dpipBusstop = 1;
+  parseCurrentIdentFlags(trip.stops[1] || '');
+  stopTimer = 0;
+  initDduFromRoute();
+  renderStopList();
+  renderFrame();
+  renderDDU();
+}
+
+function hoilunCalculate(withDpip) {
+  const trip = getActiveTrip();
+  if (!trip) return;
+  const prevAuto = hoilunAutoplay;
+  if (hoilunBusstop + 1 >= trip.stops.length || (trip.stops[hoilunBusstop + 1] || '').toLowerCase() === 'blank') {
+    // Reached end -> reset to welcome & show direction select (DPIP V2.1 behavior)
+    stopPlayback();
+    hoilunBusstop = 1;
+    dpipBusstop = 1;
+    parseCurrentIdentFlags(trip.stops[1] || '');
+    stopTimer = 0;
+    renderStopList();
+    renderFrame();
+    $('ledPhaseLabel').textContent = '路線完結（重設至歡迎頁）';
+    return;
+  }
+  hoilunBusstop++;
+  if (withDpip) {
+    // Exact GPShoilun.osc DPIP_Calculate: increments when hoilun_busstop < 3 OR prevAuto === 0
+    if (hoilunBusstop < 3 || prevAuto === 0) {
+      dpipBusstop++;
+    }
+  }
+  triggerCurrentStop(true);
+}
+
+function manualNextStop() {
+  hoilunCalculate(true);
+}
+
+function prevStop() {
+  const trip = getActiveTrip();
+  if (!trip) return;
+  if (hoilunBusstop <= 1) return;
+  const prevId = trip.stops[hoilunBusstop - 1] || '';
+  hoilunBusstop--;
+  if (!prevId.startsWith('_') && dpipBusstop > 1) dpipBusstop--;
+  triggerCurrentStop(true);
+}
+
+function jumpToStop(idx) {
+  const trip = getActiveTrip();
+  if (!trip || idx < 1 || idx >= trip.stops.length) return;
+  hoilunBusstop = idx;
+  // Recompute DPIP_busstop up to idx
+  let d = 1;
+  for (let k = 2; k <= idx; k++) {
+    const prev = trip.stops[k - 1] || '';
+    if (!prev.startsWith('_')) d++;
+  }
+  dpipBusstop = d;
+  triggerCurrentStop(true);
+}
+
+function triggerCurrentStop(playAudio) {
+  const trip = getActiveTrip();
+  if (!trip || !trip.stops[hoilunBusstop]) return;
+  parseCurrentIdentFlags(trip.stops[hoilunBusstop]);
+  stopTimer = 0;
+  postAudioChi = false;
+  postAudioTimer = 0;
+  currFrameKey = ''; // Force upward scroll on new stop trigger
+
+  // Play sound
+  const snd = findSoundFile(nowIdent);
+  const audio = $('audioEl');
+  audio.volume = parseFloat($('volSlider').value);
+  if (snd) {
+    stopHadAudio = true;
+    audio.src = getFileUrl(snd);
+    audio.currentTime = 0;
+    audio.play().catch(() => {});
+    $('audioStatus').textContent = `播放中: ${snd.name}`;
+    $('audioStatus').className = 'pill ok';
+  } else {
+    stopHadAudio = false;
+    audio.pause();
+    audio.currentTime = 0;
+    $('audioStatus').textContent = '無對應音檔 (靜態顯示)';
+    $('audioStatus').className = 'pill';
+  }
+
+  renderStopList();
+  renderFrame();
+  startTickLoop();
+
+  // Sync DDU section fare if this busstop carries a '$' section fare
+  const bs = findBusstop(nowIdent);
+  if (bs && bs.strings[2] && bs.strings[2].startsWith('$') && hoilunBusstop > 0) {
+    dduBusstopIdx = hoilunBusstop;
+    syncDduPriceFromBusstop();
+    renderDDU();
+  }
+}
+
+function buildChineseFrame(relT, bs) {
+  let bmpName = `${nowIdent}.bmp`;
+  if (hoilunNeedscroll === 2) {
+    if (relT > 4.8) bmpName = `${nowIdent}_3.bmp`;
+    else if (relT > 2.4) bmpName = `${nowIdent}_2.bmp`;
+  } else if (hoilunNeedscroll === 1) {
+    if (relT > 2.4) bmpName = `${nowIdent}_2.bmp`;
+  } else if (hoilunTerminus === 1) {
+    bmpName = relT > 2.4 ? 'Terminus_2.bmp' : 'Terminus_1.bmp';
+  }
+
+  const monFile = findMonBmp(bmpName);
+  if (monFile) {
+    return { key: `BMP:${bmpName}`, desc: { type: 'bmp', url: getFileUrl(monFile) } };
+  }
+  const fallbackTxt = hoilunTerminus
+    ? (relT > 2.4 ? '多謝乘搭' : '巴士總站')
+    : ((bs && bs.strings[2]) || nowIdent);
+  return {
+    key: `CHI_TXT:${bmpName}:${fallbackTxt}`,
+    desc: { type: 'text', className: 'led-text-overlay chi', html: fallbackTxt },
+  };
+}
+
+function renderFrame() {
+  const trip = getActiveTrip();
+  if (!trip) return;
+  const bs = findBusstop(nowIdent);
+  const isCfMode = $('modeSelect').value === '6WCF';
+  $('stopCounterPill').textContent = `${hoilunBusstop} / ${Math.max(1, trip.stops.length - 1)}`;
+
+  if (postAudioChi) {
+    $('ledPhaseLabel').textContent = `錄音完畢：顯示繁體中文站名`;
+    $('pbChi1').style.width = `${(engSec / sumSec) * 100}%`;
+    $('pbEng').style.width = `${(pthSec / sumSec) * 100}%`;
+    $('pbChi2').style.width = `${((pthSec + 1) / sumSec) * 100}%`;
+    const cycleMod = hoilunNeedscroll === 2 ? 7.2 : (hoilunNeedscroll === 1 || hoilunTerminus === 1 ? 4.8 : 999);
+    const frame = buildChineseFrame(postAudioTimer % cycleMod, bs);
+    transitionLedFrame(`POST:${frame.key}`, frame.desc, true);
+    updateDpipPreview(trip, bs, false);
+    return;
+  }
+
+  // Exact GPShoilun.osc phase detection
+  const engShowing = (stopTimer > engSec) && (stopTimer < engEndSec);
+  const inChi1 = stopTimer <= engSec;
+  const relPhaseT = inChi1 ? stopTimer : (engShowing ? (stopTimer - engSec) : (stopTimer - engEndSec));
+  const inScrollWindow = relPhaseT < SCROLL_DUR;
+
+  let phaseLabel = '';
+  if (inChi1) {
+    phaseLabel = isCfMode
+      ? (inScrollWindow ? '⬆🔊 向上滾動 + 同步廣東話' : '🔊 廣東話廣播 (繁體中文)')
+      : (inScrollWindow ? '⬆ 向上滾動 (繁體中文)' : '🔊 滾動後廣東話廣播 (繁體中文)');
+  } else if (engShowing) {
+    phaseLabel = isCfMode
+      ? (inScrollWindow ? '⬆🔊 向上滾動 + 同步英語' : '🔊 英語廣播 (英文站名)')
+      : (inScrollWindow ? '⬆ 向上滾動 (英文站名)' : '🔊 滾動後英語廣播 (英文站名)');
+  } else {
+    phaseLabel = isCfMode
+      ? (inScrollWindow ? '⬆🔊 向上滾動 + 同步普通話' : '🔊 普通話廣播 (繁體中文)')
+      : (inScrollWindow ? '⬆ 向上滾動 (繁體中文)' : '🔊 滾動後普通話廣播 (繁體中文)');
+  }
+  $('ledPhaseLabel').textContent = `${phaseLabel} | ${stopTimer.toFixed(1)}s / ${sumSec}s`;
+
+  // Phase progress bar
+  const p1 = Math.min(engSec, stopTimer) / sumSec * 100;
+  const p2 = stopTimer > engSec ? Math.min(pthSec, stopTimer - engSec) / sumSec * 100 : 0;
+  const p3 = stopTimer > engEndSec ? Math.min(pthSec + 1, stopTimer - engEndSec) / sumSec * 100 : 0;
+  $('pbChi1').style.width = `${p1}%`;
+  $('pbEng').style.width  = `${p2}%`;
+  $('pbChi2').style.width = `${p3}%`;
+
+  if (engShowing) {
+    let engRaw = hoilunTerminus ? 'THANK YOU@FOR TRAVELLING' : ((bs && bs.strings[0]) || nowIdent);
+    const lines = engRaw.split('@');
+    let slice = lines;
+    let pageTag = '0';
+    let cls = lines.length > 1 ? 'led-text-overlay eng2' : 'led-text-overlay eng';
+    if (hoilunEngScroll && lines.length > 2) {
+      const showSecond = stopTimer > (engSec + 2.4);
+      slice = showSecond ? lines.slice(2, 4) : lines.slice(0, 2);
+      pageTag = showSecond ? '1' : '0';
+      cls = 'led-text-overlay eng2';
+    }
+    const html = slice.map(x => `<div>${x}</div>`).join('');
+    transitionLedFrame(`ENG:${nowIdent}:${pageTag}`, { type: 'text', className: cls, html }, isRunning);
+  } else {
+    const phaseTag = inChi1 ? 'C1' : 'C2';
+    const frame = buildChineseFrame(relPhaseT, bs);
+    transitionLedFrame(`${phaseTag}:${frame.key}`, frame.desc, isRunning);
+  }
+
+  // Update DPIP V2.1 preview (8_words_chi + 3_stop_mon + LONG_5_stop)
+  updateDpipPreview(trip, bs, engShowing);
+
+  // Script variable inspector
+  $('scriptState').innerHTML = `
+    <div>nowhoilun_busstop: ${nowIdent}</div>
+    <div>Engsec / Pthsec: ${engSec}s / ${pthSec}s</div>
+    <div>EngEnd / Sumsec: ${engEndSec}s / ${sumSec}s</div>
+    <div>timer: ${stopTimer.toFixed(1)}s (${engShowing ? 'ENG' : 'CHI'}${isScrolling ? ' ⬆SCROLL' : ''})</div>
+    <div>hoilun_autoplay: ${hoilunAutoplay}</div>
+    <div>DPIP_stop_name: ${getDpipStopName(trip)}</div>
+    <div>DPIP_busstop: ${dpipBusstop} (${String(dpipBusstop).padStart(2,'0')}.png)</div>
+    <div>sound: ${findSoundFile(nowIdent)?.name || '-'}</div>
+  `;
+}
+
+function updateDpipPreview(trip, bs, engShowing) {
+  const bar = $('dpipBar');
+  const dpipName = getDpipStopName(trip).toLowerCase();
+  const numPng = `${String(dpipBusstop).padStart(2, '0')}.png`;
+  const f3 = assetIndex.dpip3.get(`${dpipName}/${numPng}`);
+  const f5 = assetIndex.dpip5.get(`${dpipName}/${numPng}`);
+
+  // 8_words_chi uses Pthsec/2 and Pthsec/3 for flipping (GPShoilun.osc line 1625-1660)
+  let png8Name = `${nowIdent}.png`;
+  const relT = stopTimer <= engSec ? stopTimer : (stopTimer - engEndSec);
+  if (hoilunTerminus === 1) {
+    png8Name = relT > (pthSec / 2) ? 'Terminus_2.png' : 'Terminus_1.png';
+  } else if (hoilunNeedscroll === 2) {
+    if (relT > (pthSec * 2 / 3)) png8Name = `${nowIdent}_3.png`;
+    else if (relT > (pthSec / 3)) png8Name = `${nowIdent}_2.png`;
+  } else if (hoilunNeedscroll === 1) {
+    if (relT > (pthSec / 2)) png8Name = `${nowIdent}_2.png`;
+  }
+  const f8 = assetIndex.dpip8.get(png8Name.toLowerCase());
+
+  if (f8 || f3 || f5) {
+    bar.classList.add('active');
+    const i8 = $('dpip8Img'), e8 = $('dpip8Eng'), i3 = $('dpip3Img'), i5 = $('dpip5Img');
+    if (engShowing) {
+      i8.style.display = 'none';
+      e8.style.display = 'block';
+      const engTxt = hoilunTerminus ? 'Thank You@For Travelling' : ((bs && bs.strings[0]) || nowIdent);
+      e8.innerHTML = engTxt.split('@').join('<br>');
+    } else if (f8) {
+      e8.style.display = 'none';
+      i8.src = getFileUrl(f8);
+      i8.style.display = 'block';
+    } else {
+      i8.style.display = 'none';
+      e8.style.display = 'none';
+    }
+    if (f3) { i3.src = getFileUrl(f3); i3.style.display = 'block'; } else i3.style.display = 'none';
+    if (f5) { i5.src = getFileUrl(f5); i5.style.display = 'block'; } else i5.style.display = 'none';
+  } else {
+    bar.classList.remove('active');
+  }
+}
+
+function renderStopList() {
+  const trip = getActiveTrip();
+  const host = $('stopList');
+  if (!trip) { host.innerHTML = ''; return; }
+  host.innerHTML = trip.stops.map((ident, idx) => {
+    const bs = findBusstop(ident);
+    const s0 = bs ? (bs.strings[0] || '') : '';
+    const s1 = bs ? (bs.strings[1] || '') : '';
+    const s2 = bs ? (bs.strings[2] || '') : '';
+    const isFare = idx === 0 || s2.startsWith('$');
+    return `<div class="stop-row ${idx === hoilunBusstop ? 'active' : ''}" onclick="jumpToStop(${idx})">
+      <div style="color:var(--muted);">${idx}</div>
+      <div class="id" title="${ident}">${ident}</div>
+      <div>${s0.replace(/@/g, ' ')}</div>
+      <div style="font-family:Consolas,monospace;color:#cbd5e1;">${s1}</div>
+      <div>${isFare ? `<span class="tag-fare">${s2 || 'DDU'}</span>` : (ident.startsWith('_') ? '<span class="tag-auto">AUTO _</span>' : (ident.startsWith('#') ? '<span class="tag-fare">尾站 #</span>' : ''))}</div>
+    </div>`;
+  }).join('');
+}
+
+function playHandrail() {
+  const isCf = $('modeSelect').value === '6WCF';
+  const id = isCf ? '_PleaseHoldTheHandrails_HKBTS_KMB_CF' : '_PleaseHoldTheHandrails_HKBTS_KMB';
+  const snd = findSoundFile(id) || findSoundFile('_PleaseHoldTheHandrails_HKBTS_KMB');
+  if (snd) {
+    const audio = $('audioEl');
+    audio.volume = parseFloat($('volSlider').value);
+    audio.src = getFileUrl(snd);
+    audio.play().catch(() => {});
+    $('audioStatus').textContent = `播放扶手廣播: ${snd.name}`;
+    $('audioStatus').className = 'pill ok';
+  }
+}
+
+function onModeChange() {
+  const mode = $('modeSelect').value;
+  $('ledBmpWrap').className = 'led-bmp-wrap' + (mode === '8WGPS' ? ' w8' : '');
+  const labels = {
+    '6WGPS': 'KAILUN GPS 6-WORD (GPShoilun_6.osc)',
+    '8WGPS': 'KAILUN GPS 8-WORD / DPIP V2.1 (GPShoilun.osc)',
+    '6WCF':  'KAILUN CF CARD 6-WORD (舊版單音檔)',
+  };
+  $('ledModeLabel').textContent = labels[mode] || mode;
+  renderFrame();
+}
+
+function onRouteSelect() {
+  curGroupIdx = parseInt($('routeSelect').value, 10);
+  curDir = 0;
+  $('dirSelect').value = '0';
+  dduMode = 'main';
+  loadActiveTrip();
+}
+
+function onDirSelect() {
+  curDir = parseInt($('dirSelect').value, 10);
+  dduMode = 'main';
+  loadActiveTrip();
+}
+
+// ===================== Octopus DDU + BCP (Exact ddu_pos.osc + bcpddu.txt) =====================
+function initDduFromRoute() {
+  const trip = getActiveTrip();
+  if (!trip) return;
+  const stop0 = findBusstop(trip.stops[0] || '');
+  dduNowSection = 1;
+  dduBusstopIdx = 0;
+  dduTripStarted = 1;
+  if (stop0) {
+    const s0 = stop0.strings[0] || '';
+    const s1 = stop0.strings[1] || '';
+    const secOut = parseInt(s0.slice(-1), 10);
+    const secRet = parseInt(s1.slice(-1), 10);
+    dduTotalSecOut = (!isNaN(secOut) && secOut >= 2 && secOut <= 5) ? secOut : 1;
+    dduTotalSecRet = (!isNaN(secRet) && secRet >= 2 && secRet <= 5) ? secRet : 1;
+    dduDestOutEn = isNaN(secOut) ? s0 : s0.slice(0, -1).trim();
+    dduDestRetEn = isNaN(secRet) ? s1 : s1.slice(0, -1).trim();
+    dduPriceOut = (stop0.strings[2] || '$0.0').slice(0, 6);
+    dduPriceRet = (stop0.strings[3] || dduPriceOut).slice(0, 6);
+  }
+}
+
+function syncDduPriceFromBusstop() {
+  const trip = getActiveTrip();
+  if (!trip) return;
+  const bs = findBusstop(trip.stops[dduBusstopIdx] || '');
+  if (!bs) return;
+  if (bs.strings[2] && bs.strings[2].startsWith('$')) dduPriceOut = bs.strings[2].slice(0, 6);
+  if (bs.strings[3] && bs.strings[3].startsWith('$')) dduPriceRet = bs.strings[3].slice(0, 6);
+}
+
+function dduKeyRoute() {
+  if (!groupedRoutes.length) return;
+  dduMode = dduMode === 'route' ? 'main' : 'route';
+  dduRtCursor = Math.max(0, curGroupIdx);
+  dduRtInput = '';
+  renderDDU();
+}
+
+function dduKeyDir() {
+  if (!groupedRoutes.length) return;
+  if (dduMode === 'dir') {
+    dduDirCursor = dduDirCursor === 0 ? 1 : 0;
+  } else {
+    dduMode = 'dir';
+    dduDirCursor = curDir;
+  }
+  renderDDU();
+}
+
+function dduKeyUp() {
+  if (dduMode === 'route') {
+    if (dduRtCursor > 0) dduRtCursor--;
+    renderDDU();
+  } else if (dduMode === 'dir') {
+    dduDirCursor = 0;
+    renderDDU();
+  } else {
+    // ddu_but_up in main mode: next fare section (+1)
+    const trip = getActiveTrip();
+    if (!trip) return;
+    const maxSec = curDir === 1 ? dduTotalSecRet : dduTotalSecOut;
+    if (dduNowSection >= maxSec) return;
+    for (let idx = dduBusstopIdx + 1; idx < trip.stops.length; idx++) {
+      const bs = findBusstop(trip.stops[idx]);
+      if (bs && bs.strings[2] && bs.strings[2].startsWith('$')) {
+        dduBusstopIdx = idx;
+        dduNowSection++;
+        syncDduPriceFromBusstop();
+        renderDDU();
+        return;
+      }
+    }
+  }
+}
+
+function dduKeyDown() {
+  if (dduMode === 'route') {
+    if (dduRtCursor + 1 < groupedRoutes.length) dduRtCursor++;
+    renderDDU();
+  } else if (dduMode === 'dir') {
+    dduDirCursor = 1;
+    renderDDU();
+  } else {
+    // ddu_but_dn in main mode: previous fare section (-1)
+    const trip = getActiveTrip();
+    if (!trip || dduNowSection <= 1) return;
+    for (let idx = dduBusstopIdx - 1; idx >= 0; idx--) {
+      const bs = findBusstop(trip.stops[idx]);
+      if (bs && bs.strings[2] && bs.strings[2].startsWith('$')) {
+        dduBusstopIdx = idx;
+        dduNowSection--;
+        syncDduPriceFromBusstop();
+        renderDDU();
+        return;
+      }
+    }
+  }
+}
+
+function dduKeyEnt() {
+  if (dduMode === 'route') {
+    curGroupIdx = dduRtCursor;
+    $('routeSelect').value = String(curGroupIdx);
+    dduMode = 'dir';
+    dduDirCursor = curDir;
+    initDduFromRoute();
+    renderDDU();
+  } else if (dduMode === 'dir') {
+    curDir = dduDirCursor;
+    $('dirSelect').value = String(curDir);
+    dduMode = 'main';
+    loadActiveTrip();
+  } else {
+    renderDDU();
+  }
+}
+
+function dduKeyStart() {
+  dduTripStarted = 1;
+  dduNowSection = 1;
+  dduBusstopIdx = 0;
+  initDduFromRoute();
+  renderDDU();
+}
+
+function dduKeyTerm() {
+  // ddu_but_term: swaps direction & resets section to 1, syncs stop reporter
+  curDir = curDir === 0 ? 1 : 0;
+  $('dirSelect').value = String(curDir);
+  dduTripStarted = 2;
+  dduMode = 'main';
+  loadActiveTrip();
+  dduTripStarted = 2;
+  renderDDU();
+}
+
+function dduKeyCancel() {
+  dduMode = 'main';
+  dduRtInput = '';
+  renderDDU();
+}
+
+const T9_MAP = { 0:'0', 1:'1', 2:'2ABC', 3:'3DEF', 4:'4GHI', 5:'5JKL', 6:'6MNO', 7:'7PQRS', 8:'8TUV', 9:'9WXYZ' };
+function dduT9(k) {
+  if (dduMode !== 'route') return;
+  const now = Date.now();
+  const chars = T9_MAP[k] || String(k);
+  if (dduT9LastKey === k && (now - dduT9Timer) < 1200 && dduRtInput.length > 0) {
+    dduT9Cycle = (dduT9Cycle + 1) % chars.length;
+    dduRtInput = dduRtInput.slice(0, -1) + chars[dduT9Cycle];
+  } else if (dduRtInput.length < 4) {
+    dduT9Cycle = 0;
+    dduRtInput += chars[0];
+  }
+  dduT9LastKey = k;
+  dduT9Timer = now;
+  const idx = groupedRoutes.findIndex(g => g.route.toUpperCase().startsWith(dduRtInput.toUpperCase()));
+  if (idx >= 0) dduRtCursor = idx;
+  renderDDU();
+}
+
+function formatHalfFare(priceStr) {
+  // Exact ddu_pos.osc line 3541: (tenths / 2 + 0.5) truncated -> $X.X
+  const tenths = Math.round((parseFloat(priceStr.replace('$', '')) || 0) * 10);
+  const halfTenths = Math.floor(tenths / 2 + 0.5);
+  return `$${Math.floor(halfTenths / 10)}.${halfTenths % 10}`;
+}
+
+function renderDDU() {
+  const trip = getActiveTrip();
+  const scr = $('dduScreen');
+  const zhOn = $('chkDduZh').checked;
+
+  $('dduMainView').style.display  = dduMode === 'main' ? 'block' : 'none';
+  $('dduDirView').style.display   = dduMode === 'dir' ? 'block' : 'none';
+  $('dduRtView').style.display    = dduMode === 'route' ? 'block' : 'none';
+  $('dduT9Pad').style.display     = dduMode === 'route' ? 'grid' : 'none';
+
+  const modeNames = { main: '主收費畫面', dir: '方向選擇 (Light 雙圖)', route: '路線輸入 (T9)' };
+  $('dduModePill').textContent = modeNames[dduMode] || dduMode;
+
+  if (dduMode === 'dir' || dduMode === 'route') {
+    scr.className = 'ddu-screen light';
+  } else {
+    scr.className = 'ddu-screen ' + (curDir === 1 ? 'dark' : 'light');
+  }
+
+  if (!trip) return;
+
+  if (dduMode === 'route') {
+    $('dduRtInput').textContent = dduRtInput || '_';
+    const start = Math.max(0, dduRtCursor - 1);
+    const slice = groupedRoutes.slice(start, start + 3);
+    $('dduRtList').innerHTML = slice.map((g, i) =>
+      `<div class="ddu-rt-item ${(start + i) === dduRtCursor ? 'sel' : ''}">${g.route}</div>`
+    ).join('');
+    return;
+  }
+
+  if (dduMode === 'dir') {
+    // Exact ddu_pos.osc lines 2440-2452: BOTH ddu_dir_zh0 and ddu_dir_zh1 use Light/*.bmp!
+    $('dduDirRow0').className = 'ddu-dir-item' + (dduDirCursor === 0 ? ' sel' : '');
+    $('dduDirRow1').className = 'ddu-dir-item' + (dduDirCursor === 1 ? ' sel' : '');
+    const t0 = getTripByDir(curGroupIdx, 0);
+    const t1 = getTripByDir(curGroupIdx, 1);
+    const k0 = getDpipStopName(t0).toLowerCase() + '.bmp';
+    const k1 = getDpipStopName(t1).toLowerCase() + '.bmp';
+    const f0 = zhOn ? assetIndex.dduLight.get(k0) : null;
+    const f1 = zhOn ? assetIndex.dduLight.get(k1) : null;
+
+    if (f0) { $('dduDirImg0').src = getFileUrl(f0); $('dduDirImg0').style.display = 'block'; $('dduDirEn0').style.display = 'none'; }
+    else { $('dduDirImg0').style.display = 'none'; $('dduDirEn0').style.display = 'inline'; $('dduDirEn0').textContent = dduDestOutEn; }
+
+    if (f1) { $('dduDirImg1').src = getFileUrl(f1); $('dduDirImg1').style.display = 'block'; $('dduDirEn1').style.display = 'none'; }
+    else { $('dduDirImg1').style.display = 'none'; $('dduDirEn1').style.display = 'inline'; $('dduDirEn1').textContent = dduDestRetEn || dduDestOutEn; }
+    return;
+  }
+
+  // Main Fare Screen (ddu_footer_sec_vis = 1)
+  $('dduRoute').textContent = (trip.stops[0] || trip.route || '---').slice(0, 4);
+  const price = curDir === 1 ? dduPriceRet : dduPriceOut;
+  $('dduPrice').textContent = price;
+  $('bcpFare').textContent = price;
+  $('bcpHalfFare').textContent = `半價 ${formatHalfFare(price)}`;
+
+  const totalSec = curDir === 1 ? dduTotalSecRet : dduTotalSecOut;
+  $('dduSectionTxt').textContent = `${zhOn ? '分段' : 'Section'}: ${dduNowSection}/${totalSec}`;
+  $('dduTripState').textContent = dduTripStarted === 2 ? (zhOn ? '終點' : 'TERM') : (zhOn ? '起程' : 'START');
+  $('dduToPrefix').textContent = zhOn ? '往' : 'To';
+
+  // Exact ddu_pos.osc line 2750-2760: Light for outbound, Dark for return
+  const zhKey = getDpipStopName(trip).toLowerCase() + '.bmp';
+  const pool = curDir === 1 ? assetIndex.dduDark : assetIndex.dduLight;
+  const zhFile = zhOn ? pool.get(zhKey) : null;
+
+  const img = $('dduDestImg'), en = $('dduDestEn');
+  if (zhFile) {
+    img.src = getFileUrl(zhFile);
+    img.style.display = 'block';
+    en.style.display = 'none';
+  } else {
+    img.style.display = 'none';
+    en.style.display = 'block';
+    en.textContent = curDir === 1 ? (dduDestRetEn || dduDestOutEn) : dduDestOutEn;
+  }
+}
+
+function tapOctopus(type) {
+  const baseStr = (curDir === 1 ? dduPriceRet : dduPriceOut).replace('$', '');
+  const fullTenths = Math.round((parseFloat(baseStr) || 0) * 10);
+  const halfTenths = Math.floor(fullTenths / 2 + 0.5);
+  let chargedTenths = fullTenths;
+  let labelZh = '成人';
+  if (type === 'child') { chargedTenths = halfTenths; labelZh = '小童半價'; }
+  else if (type === 'joyyou') { chargedTenths = fullTenths <= 100 ? 20 : Math.round(fullTenths * 0.22); labelZh = '樂悠/長者'; }
+  else if (type === 'mp') { chargedTenths = 0; labelZh = '九巴月票 (餘9程)'; }
+
+  const amtStr = `$${(chargedTenths / 10).toFixed(1)}`;
+  $('bcpMsg').textContent = `嘟！${labelZh} -${amtStr} (餘額 $128.5)`;
+  const banner = $('dduTapBanner');
+  $('dduTapLabel').textContent = labelZh;
+  $('dduTapAmt').textContent = `-${amtStr}`;
+  banner.style.display = 'flex';
+  if (dduTapTimer) clearTimeout(dduTapTimer);
+  dduTapTimer = setTimeout(() => { banner.style.display = 'none'; }, 3000);
+}
+
+// ===================== 電牌 Checker =====================
+function renderDisplayChecker() {
+  const body = $('dispCheckBody');
+  if (!hofData || !hofData.termini.length) {
+    body.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">HOF 內沒有 [addterminus] 項目。</td></tr>';
+    $('dispSummaryPill').textContent = '0 / 0';
+    return;
+  }
+  const onlyMissing = $('chkOnlyMissing').checked;
+  let total = 0, found = 0;
+  const rowsHtml = [];
+  for (const t of hofData.termini) {
+    for (const rawPath of t.imgPaths) {
+      total++;
+      const norm = rawPath.replace(/\\/g, '/').toLowerCase();
+      const base = norm.split('/').pop();
+      let matched = null;
+      for (const [rel, f] of assetIndex.allByRel.entries()) {
+        if (rel.endsWith('/' + norm) || rel === norm) { matched = f; break; }
+      }
+      if (!matched && assetIndex.allByBase.has(base)) matched = assetIndex.allByBase.get(base)[0];
+      if (matched) found++;
+      if (onlyMissing && matched) continue;
+      const badge = matched ? '<span class="pill ok">齊全</span>' : '<span class="pill err">缺少</span>';
+      const thumb = matched && /\.(png|bmp|jpg|jpeg)$/i.test(base) ? `<img class="chk-thumb" src="${getFileUrl(matched)}" alt="">` : '-';
+      rowsHtml.push(`<tr>
+        <td style="font-family:Consolas,monospace;color:#60a5fa;">${t.code}</td>
+        <td>${t.ident}</td>
+        <td style="font-family:Consolas,monospace;font-size:.75rem;">${rawPath}</td>
+        <td>${badge}</td>
+        <td>${thumb}</td>
+      </tr>`);
+    }
+  }
+  $('dispSummaryPill').textContent = `${found} / ${total} 齊全`;
+  $('dispSummaryPill').className = 'pill ' + (found === total && total > 0 ? 'ok' : 'warn');
+  body.innerHTML = rowsHtml.length ? rowsHtml.join('') : '<tr><td colspan="5" style="color:#34d399;">全部電牌檔案均已存在於資料夾中！</td></tr>';
+}
+
+document.addEventListener('keydown', e => {
+  if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+  if (e.code === 'Space' || e.code === 'ArrowDown') { e.preventDefault(); manualNextStop(); }
+  else if (e.code === 'ArrowUp') { e.preventDefault(); prevStop(); }
+  else if (e.key.toLowerCase() === 'r') { e.preventDefault(); triggerCurrentStop(true); }
+});
+
+setInterval(() => {
+  $('dduClock').textContent = new Date().toTimeString().slice(0, 8);
+}, 1000);
+</script>
+</body>
+</html>
